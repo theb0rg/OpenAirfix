@@ -55,6 +55,7 @@ var texts := {}
 var game_dir := ""
 var language := "Polski"
 var pilot := ""
+var new_pilot := ""   # BorgNet: --new-pilot=
 var side := "allied"
 var progress := {"allied": 0, "axis": 0}
 var done := {"allied": false, "axis": false}
@@ -130,6 +131,7 @@ func _ready() -> void:
 		elif a.begins_with("--game="): game_dir = a.substr(7)
 		elif a.begins_with("--language="): language = a.substr(11)
 		elif a.begins_with("--screen="): screen = a.substr(9)
+		elif a.begins_with("--new-pilot="): new_pilot = _callsign(a.substr(12))
 	var startup := screen == "main"
 	if Engine.has_meta("oa_frontend_screen"):
 		screen = String(Engine.get_meta("oa_frontend_screen"))
@@ -222,6 +224,13 @@ func _ready() -> void:
 	_load_texts()
 	_save_cfg()
 	_scan_pilots()
+	# BorgNet: --new-pilot=<nazwa> (imię gracza z launchera) — bez pilotów zaciąga tego, bez zapisanego wybiera go,
+	# więc z --screen=main gra startuje w menu głównym bez okna pilotów; inni piloci gracza zostają do wyboru
+	if new_pilot != "" and (pilot == "" or not pilots.has(pilot)):
+		if pilots.has(new_pilot) or _create_pilot(new_pilot):
+			pilot = new_pilot
+		elif not pilots.is_empty():
+			pilot = String(pilots[0])
 	if pilot != "":
 		_select_pilot(pilot)
 		if _single_back.size() == 3:
@@ -2341,3 +2350,15 @@ func _draw_credits() -> void:
 			y += 32.0
 		x += 32.0
 	_bg12(CR + "creds_" + cr_side)
+
+# BorgNet: imię z launchera jako znak wywoławczy pilota (do 15 znaków ASCII jak pole „Nowy pilot”, bez spacji)
+static func _callsign(raw: String) -> String:
+	var t := raw.strip_edges()
+	for pair in [["å", "a"], ["ä", "a"], ["ö", "o"], ["Å", "A"], ["Ä", "A"], ["Ö", "O"], ["æ", "ae"], ["Æ", "AE"], ["ø", "o"], ["Ø", "O"], ["ü", "u"], ["é", "e"]]:
+		t = t.replace(pair[0], pair[1])
+	var out := ""
+	for ch in t:
+		var code := ch.unicode_at(0)
+		if code > 32 and code < 127 and not ch in ["\"", "/", "\\", ":", "*", "?", "<", ">", "|"]:
+			out += ch
+	return out.substr(0, 15)
