@@ -45,6 +45,7 @@ var net_port := 19400
 var net_gamename := ""
 var net_max := 8
 var connect_lookup := false   # BorgNet: --connect — poziom z zapytania do serwera
+var net_extended := false     # BorgNet: --net-extended — serwer / gra tylko Rozszerzonej, z jej maszynami
 
 var mission: OaMission
 var pid := 0
@@ -280,6 +281,7 @@ func _parse_args() -> void:
 			df_skip_settings = true
 			connect_lookup = true
 		elif a.begins_with("--name="): pilot_name = _callsign(a.substr(7))
+		elif a == "--net-extended": net_extended = true
 		elif a.begins_with("--net-name="): net_gamename = a.substr(11)
 		elif a.begins_with("--net-max="): net_max = clampi(int(a.substr(10)), 2, 16)
 	if connect_lookup and dogfight_level == "":
@@ -288,6 +290,12 @@ func _parse_args() -> void:
 			dogfight_level = "A_Clean_Fight"   # serwer nie odpowiada: dołączenie samo zgłosi błąd połączenia
 	if dogfight_level != "":
 		mission_name = dogfight_level
+		# BorgNet: stałe poziomy Rozszerzonej (baseny) składa zwykle ekran startowy do user://Save/Levels; serwer i
+		# --connect startują bez niego
+		if OaLevelGen.BUILTIN_LEVELS.any(func(b): return String(b["name"]) == dogfight_level):
+			var made := OaLevelGen.ensure_builtin_levels()
+			if not made.is_empty():
+				print("BorgNet: poziomy Rozszerzonej złożone: %s" % [made])
 	if user_mission != "":
 		mission_name = user_mission
 
@@ -399,6 +407,8 @@ func _server_level(addr: String, port: int) -> String:
 		for m in c.poll(now):
 			if int(m.get("type", 0)) == OaNetUdp.SERVER_INFO:
 				level = String((m["info"] as Dictionary).get("level", ""))
+				if OaNetGame.is_extended_info(m["info"]):
+					net_extended = true
 		if level == "":
 			OS.delay_msec(50)
 	c.sock.close()

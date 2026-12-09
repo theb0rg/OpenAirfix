@@ -64,7 +64,9 @@ func setup(g: Node3D, lvl: String, bots: int, frag_lim: int, time_lim: float, te
 	fraglimit = frag_lim
 	timelimit = time_lim
 	player_list = AIRCRAFT_LIST.duplicate()
-	if g.net_mode == "":   # Etap 289 (E8): maszyny Rozszerzonej tylko bez sieci [rozszerzenie]
+	# Etap 289 (E8): maszyny Rozszerzonej tylko bez sieci [rozszerzenie]; BorgNet: także na serwerze Rozszerzonej
+	# (--net-extended, wszyscy gracze mają Rozszerzoną)
+	if g.net_mode == "" or g.net_extended:
 		player_list.append_array(OaExtAircraft.types())
 	model_i = max(0, player_list.find(ptype))
 	players.append({"name": pname, "type": player_list[model_i], "team": 0, "frags": 0, "deaths": 0, "uid": 0,
@@ -700,7 +702,7 @@ func net_set_name(pid: int, pname: String) -> void:
 
 func net_set_type(pid: int, ptype: String) -> void:
 	var i := net_index(pid)
-	if i >= 0 and AIRCRAFT_LIST.has(ptype):
+	if i >= 0 and player_list.has(ptype):
 		players[i]["type"] = ptype
 
 func net_console_var(line: String) -> void:
@@ -748,7 +750,7 @@ func net_create_puppet(pid: int, ptype: String) -> int:
 		i = net_index(pid)
 	var p: Dictionary = players[i]
 	_hide_actor(int(p.get("uid", 0)))
-	if AIRCRAFT_LIST.has(ptype):
+	if player_list.has(ptype):
 		p["type"] = ptype
 	if teamplay or not p["joined"]:
 		_join(p, i)

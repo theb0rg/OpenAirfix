@@ -1668,6 +1668,9 @@ var df_servers: Array = []
 var df_disc: OaNetUdp.Client = null
 var df_disc_t := 0.0
 
+# BorgNet: serwery tylko dla Rozszerzonej działają obok serwera zgodnego z oryginałem (19400) na kolejnych portach
+const EXT_SERVER_PORTS := [19401, 19402, 19403, 19404, 19405]
+
 func _df_discover() -> void:
 	if df_disc == null:
 		df_disc = OaNetUdp.Client.new()
@@ -1682,6 +1685,10 @@ func _df_discover() -> void:
 		var addr := String(Controls.vars[k])
 		if String(k).begins_with("address_") and addr != "":
 			df_disc.enum_servers(OaNetUdp.PORT, addr)
+			for extra in EXT_SERVER_PORTS:
+				df_disc.enum_servers(extra, addr)
+	for extra in EXT_SERVER_PORTS:
+		df_disc.enum_servers(extra)
 
 func _df_net_poll(d: float) -> void:
 	if df_disc == null:
@@ -1881,6 +1888,8 @@ func _start_dogfight() -> void:
 				return
 			df_levels.assign(OaHouseLevel.all_levels())
 		net_args = ["--net-join=%s:%d" % [sv["address"], sv["port"]]]
+		if OaNetGame.is_extended_info(sv):   # BorgNet: serwer Rozszerzonej — jej maszyny w grze sieciowej
+			net_args.append("--net-extended")
 	if df_disc:
 		df_disc.close()
 		df_disc = null

@@ -184,6 +184,10 @@ func host(port: int, gamename: String, level: String, maxplayers: int) -> bool:
 	joined = true
 	server.info = {"guid": _guid(), "host": _local_ip(), "gamename": gamename, "mission": "Dogfight", "level": level,
 		"players": 1, "maxplayers": maxplayers, "flag": 1}
+	if game.net_extended:   # BorgNet: serwer tylko dla Rozszerzonej — znak w GUID (oryginał GUID-u nie czyta)
+		var g: PackedByteArray = EXT_MARK.to_ascii_buffer()
+		g.append_array(_guid().slice(0, 16 - g.size()))
+		server.info["guid"] = g
 	status = "Serwer %s:%d" % [_local_ip(), port]
 	game._log("sieć: serwer na porcie %d (%s, poziom %s)" % [port, gamename, level])
 	return true
@@ -200,6 +204,15 @@ func join(addr: String, port: int) -> bool:
 	status = "Łączenie z %s:%d…" % [addr, port]
 	game._log("sieć: łączenie z %s:%d" % [addr, port])
 	return true
+
+# BorgNet: serwer Rozszerzonej z jej maszynami (--net-extended): pierwsze bajty GUID-u w NetServerInfo. Klienci
+# Rozszerzonej, którzy to widzą, proszą też o identyfikatory typów AcHoverfly / AcKolibri / AcF16; klient oryginału
+# takiego serwera nie widzi (zawsze port 19400, a serwer działa na innym).
+const EXT_MARK := "OAEXT1"
+
+static func is_extended_info(info: Dictionary) -> bool:
+	var g: PackedByteArray = info.get("guid", PackedByteArray())
+	return g.size() >= EXT_MARK.length() and g.slice(0, EXT_MARK.length()).get_string_from_ascii() == EXT_MARK
 
 static func _guid() -> PackedByteArray:
 	var b := PackedByteArray()
@@ -343,9 +356,9 @@ func _on_msg(m: Dictionary) -> void:
 # klient: sekwencja dołączenia NfMain 0x10045d30 [kod]
 func _send_join() -> void:
 	var p: Dictionary = df.players[0]
-	for tn in df.AIRCRAFT_LIST + ["WpMGun"] + weapon_types() + Array(game.PICKUP_TYPES) + IA_TYPES + ["FxBubbleTail", "FxDDSmokeTail", "FxDDFireTail", "FxExplosionAnim", "FxUwExplosionAnim"]:
+	for tn in df.player_list + ["WpMGun"] + weapon_types() + Array(game.PICKUP_TYPES) + IA_TYPES + ["FxBubbleTail", "FxDDSmokeTail", "FxDDFireTail", "FxExplosionAnim", "FxUwExplosionAnim"]:
 		client.put(OaNetUdp.CLIENT_DATA, OaNetEvent.string_event(OaNetEvent.TYPE_REQID, OaNetEvent.TO_TYPES, String(tn)), true, now())
-	var tid: int = df.AIRCRAFT_LIST.find(String(p["type"]))
+	var tid: int = df.player_list.find(String(p["type"]))
 	for ev in OaNetEvent.client_join(String(p["type"]), tid, String(p["name"]), 0):
 		client.put(OaNetUdp.CLIENT_DATA, ev, true, now())
 
