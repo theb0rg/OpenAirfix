@@ -135,7 +135,9 @@ static func _headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 
 # zastosowanie trybu okna, V-Sync, MSAA i limitu klatek
+static var applied := false   # BorgNet: apply() już było w tej sesji (mission.tscn uruchamiany wprost sprawdza)
 static func apply(tree: SceneTree) -> void:
+	applied = true
 	if not _loaded:
 		load_settings()
 	# BorgNet: bez okna (serwer) limit 0 = pętla bez przerwy na całym rdzeniu; tam domyślnie 60 klatek

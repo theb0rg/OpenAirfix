@@ -170,6 +170,10 @@ func _ready() -> void:
 		Engine.set_meta("oa_key_feeder", true)
 		get_tree().root.add_child.call_deferred(load("res://tests/key_feeder.gd").new())
 	_parse_args()
+	# BorgNet: mission.tscn uruchomiony wprost (JOIN_OpenAirfixLAN.bat, serwer) — ustawienia obrazu stosuje zwykle
+	# ekran startowy: tryb okna, MSAA, limit klatek (bez okna 60)
+	if not OaDisplay.applied:
+		OaDisplay.apply(get_tree())
 	Controls.load_all(game_dir)
 	OaUi.setup(game_dir, language)
 	OaEffects.load_detail(game_dir)
@@ -401,7 +405,7 @@ func _server_level(addr: String, port: int) -> String:
 	print("BorgNet: serwer %s:%d — %s" % [addr, port, level if level != "" else "brak odpowiedzi"])
 	return level
 
-# BorgNet: znak wywoławczy jak w oryginale (do 16 znaków ASCII, bez spacji); litery nordyckie bez znaków
+# BorgNet: znak wywoławczy (do 15 znaków ASCII jak ekran pilotów E10, bez spacji); litery nordyckie bez znaków
 static func _callsign(raw: String) -> String:
 	var t := raw.strip_edges()
 	for pair in [["å", "a"], ["ä", "a"], ["ö", "o"], ["Å", "A"], ["Ä", "A"], ["Ö", "O"], ["æ", "ae"], ["Æ", "AE"], ["ø", "o"], ["Ø", "O"], ["ü", "u"], ["é", "e"]]:
@@ -411,7 +415,7 @@ static func _callsign(raw: String) -> String:
 		var code := ch.unicode_at(0)
 		if code > 32 and code < 127 and ch != "\"":
 			out += ch
-	return out.substr(0, 16) if out != "" else "Pilot"
+	return out.substr(0, 15) if out != "" else "Pilot"
 
 static var _log_file: FileAccess = null   # OA_LOG_FILE: dziennik zapisywany na bieżąco (stdout do pliku jest buforowany) [diagnostyka]
 func _log(s: String) -> void:
