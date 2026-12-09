@@ -553,9 +553,17 @@ class Parser {
     return l;
   }
   ExprP parse_rel() {
+    auto l = parse_shift();
+    std::string op;
+    while (is_op({"<=", ">=", "<", ">"}, op)) { next(); l = binary(op, std::move(l), parse_shift()); }
+    return l;
+  }
+  // BorgNet: '<<' skleja napisy jak strumień — "$unique" << n, "Axis: " << wynik << " pkt" (skrypty społeczności,
+  // np. Chasing_parts.afs; słownik leksera oryginału ma ten token). Pierwszeństwo jak w C++: niżej niż + i -.
+  ExprP parse_shift() {
     auto l = parse_add();
     std::string op;
-    while (is_op({"<=", ">=", "<", ">"}, op)) { next(); l = binary(op, std::move(l), parse_add()); }
+    while (is_op({"<<"}, op)) { next(); l = binary(op, std::move(l), parse_add()); }
     return l;
   }
   ExprP parse_add() {
@@ -845,6 +853,12 @@ class CodeGen {
     }
     Type lt = type_of(l), rt = type_of(r);
     auto num = [](Type t) { return t == Type::Int || t == Type::Float; };
+    if (op == "<<") {   // BorgNet: sklejanie napisów, liczba i coord3d jako tekst (I2S / F2S / V2S)
+      convert(gen_expr(l), Type::Str, e.file, e.line, "<<");
+      convert(gen_expr(r), Type::Str, e.file, e.line, "<<");
+      emit(OP_ADD_S);
+      return Type::Str;
+    }
     if (op == "&" || op == "|") {
       convert(gen_expr(l), Type::Int, e.file, e.line, op.c_str());
       convert(gen_expr(r), Type::Int, e.file, e.line, op.c_str());

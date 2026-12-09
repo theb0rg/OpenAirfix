@@ -108,8 +108,34 @@ OaMission::~OaMission() = default;
 
 Object* OaMission::get_host() const { return host_obj_ ? ObjectDB::get_instance(host_obj_) : nullptr; }
 
+// BorgNet: plik luzem w katalogu gry pod ścieżką względną (\\ albo /), wielkość liter bez znaczenia — silnik
+// oryginału czyta pliki z dysku przed archiwum (np. User\\Save\\Levels\\<poziom>.level/.afs od społeczności).
+static std::filesystem::path loose_path(const std::string& game_dir, const std::string& rel) {
+    namespace fs = std::filesystem;
+    if (game_dir.empty() || rel.empty()) return {};
+    std::error_code ec;
+    fs::path cur(std::u8string(game_dir.begin(), game_dir.end()));
+    std::string part;
+    auto lower = [](std::string v) { for (auto& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return v; };
+    for (std::size_t i = 0; i <= rel.size(); ++i) {
+        if (i < rel.size() && rel[i] != '\\' && rel[i] != '/') { part += rel[i]; continue; }
+        if (part.empty() || part == ".") { part.clear(); continue; }
+        if (part == "..") return {};
+        fs::path next;
+        for (const auto& de : fs::directory_iterator(cur, ec)) {
+            const auto u = de.path().filename().u8string();
+            if (lower(std::string(u.begin(), u.end())) == lower(part)) { next = de.path(); break; }
+        }
+        if (next.empty()) return {};
+        cur = next;
+        part.clear();
+    }
+    return fs::is_regular_file(cur, ec) ? cur : fs::path();
+}
+
 bool OaMission::set_game_dir(const String& dir, const String& language) {
     packages_.reset();
+    game_dir_ = dir.utf8().get_data();
     if (dir.is_empty()) return true;
     try {
         auto pk = std::make_shared<oa::formats::PackageSet>(
@@ -141,6 +167,39 @@ PackedStringArray OaMission::list_game_files(const String& dir, const String& ex
             const String n(en.path.substr(pre.size()).c_str());
             if (!out.has(n)) out.push_back(n);
         }
+    // BorgNet: też pliki luzem w tym katalogu gry (jak lista oryginału: archiwum + dysk)
+    const std::string dir_s = dir.utf8().get_data();
+    std::error_code ec;
+    namespace fs = std::filesystem;
+    fs::path base(std::u8string(game_dir_.begin(), game_dir_.end()));
+    if (!game_dir_.empty()) {
+        // katalog: kolejne składniki bez względu na wielkość liter
+        fs::path cur = base;
+        std::string part;
+        bool found = true;
+        auto lower = [](std::string v) { for (auto& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return v; };
+        for (std::size_t i = 0; i <= dir_s.size() && found; ++i) {
+            if (i < dir_s.size() && dir_s[i] != '\\' && dir_s[i] != '/') { part += dir_s[i]; continue; }
+            if (part.empty()) continue;
+            found = false;
+            for (const auto& de : fs::directory_iterator(cur, ec)) {
+                const auto u = de.path().filename().u8string();
+                if (de.is_directory(ec) && lower(std::string(u.begin(), u.end())) == lower(part)) { cur = de.path(); found = true; break; }
+            }
+            part.clear();
+        }
+        if (found && cur != base) {
+            for (const auto& de : fs::directory_iterator(cur, ec)) {
+                if (!de.is_regular_file(ec)) continue;
+                const auto u = de.path().filename().u8string();
+                const std::string name(u.begin(), u.end());
+                if (name.size() < e.size() || lower(name.substr(name.size() - e.size())) != e) continue;
+                bool dup = false;
+                for (const String& have : out) if (lower(have.utf8().get_data()) == lower(name)) { dup = true; break; }
+                if (!dup) out.push_back(String::utf8(name.c_str()));
+            }
+        }
+    }
     return out;
 }
 
@@ -426,9 +485,15 @@ bool OaMission::load_script(const String& path, const PackedStringArray& include
     if (packages_) {
         // ścieżki z #include składane z '/' — PackageSet normalizuje separatory i wielkość liter
         auto pk = std::static_pointer_cast<oa::formats::PackageSet>(packages_);
-        opt.read_file = [pk](const std::string& p) -> std::optional<std::string> {
+        const std::string game_dir = game_dir_;
+        opt.read_file = [pk, game_dir](const std::string& p) -> std::optional<std::string> {
             auto data = pk->read(p);
             if (data) return std::string(data->begin(), data->end());
+            // BorgNet: plik luzem w katalogu gry (poziomy społeczności w User\\Save\\Levels)
+            if (const auto lp = loose_path(game_dir, p); !lp.empty()) {
+                std::ifstream lf(lp, std::ios::binary);
+                if (lf) return std::string(std::istreambuf_iterator<char>(lf), std::istreambuf_iterator<char>());
+            }
             // Etap 79: poziomy zapisane w edytorze domu leżą poza archiwum (user://Save/Levels) — katalog
             // podany bezwzględnie w include_dirs czytany z dysku (silnik: pliki User\ też są na dysku) [projekt własny]
             // BorgNet: also a Windows path (C:/Users/...), read as UTF-8 so a non-ASCII user name works

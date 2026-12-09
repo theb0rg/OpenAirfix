@@ -77,6 +77,7 @@ private:
     godot::String main_object_;
     uint64_t host_obj_ = 0;
     std::shared_ptr<void> packages_;   // oa::formats::PackageSet (ukryty, by nie wciągać nagłówka)
+    std::string game_dir_;              // BorgNet: katalog gry (UTF-8) — pliki luzem na dysku przed archiwum
 };
 
 }  // namespace openairfix
