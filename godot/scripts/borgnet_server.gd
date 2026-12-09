@@ -257,7 +257,7 @@ func set_bots(n: int) -> String:
 					game.damage(u, 1e6, 0)
 		k += 1
 	for j in range(have.size(), n):   # new ones
-		var bt: String = df.player_list[OaRand.rand() % df.player_list.size()]
+		var bt: String = df.bot_type(-1)
 		df.players.append({"name": "Bot %d" % (j + 1), "type": bt, "team": 0, "frags": 0, "deaths": 0, "uid": 0,
 			"bot": true, "dead_t": float(game.time) + 0.3 + df.BOT_STAGGER * (j - have.size()), "joined": false, "net": 0})
 	_write_state("bots", str(n))

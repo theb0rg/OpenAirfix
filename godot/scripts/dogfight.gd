@@ -96,7 +96,7 @@ func setup(g: Node3D, lvl: String, bots: int, frag_lim: int, time_lim: float, te
 		if not ok:
 			g._push_msg(net.status, 10.0)
 	for i in bots:
-		var bt: String = player_list[OaRand.rand() % player_list.size()]
+		var bt: String = bot_type(-1)
 		if OS.has_environment("OA_DF_BOT_TYPE") and i % 2 == 0:   # test Etapu 290: co drugi bot tego typu
 			bt = OS.get_environment("OA_DF_BOT_TYPE")
 		# BorgNet: the bots take off BOT_STAGGER apart, not all in the same frame on the same few start positions
@@ -160,6 +160,23 @@ func _pl() -> bool:
 	return game.language == "Polski"
 
 # drużyna przy dołączeniu (0x10001b7d…0x10001d9b) [kod]
+# BorgNet: a bot's plane — at random, but in team play from the side with fewer pilots (the bot `skip` itself not
+# counted; a dedicated server's own seat never flies and does not count)
+func bot_type(skip: int) -> String:
+	if not teamplay:
+		return player_list[OaRand.rand() % player_list.size()]
+	var n := {1: 0, 3: 0}
+	var host_flies: bool = not (net and net.is_server and DisplayServer.get_name() == "headless")
+	for i in players.size():
+		if i == skip or (i == 0 and not host_flies) or players[i].get("leaving", false):
+			continue
+		var t := int(TYPE_TEAM.get(String(players[i]["type"]), 0))
+		if n.has(t):
+			n[t] += 1
+	var side := 1 if n[1] < n[3] else (3 if n[3] < n[1] else (1 if OaRand.rand() % 2 == 0 else 3))
+	var pick := player_list.filter(func(t): return int(TYPE_TEAM.get(String(t), 0)) == side)
+	return pick[OaRand.rand() % pick.size()] if pick.size() > 0 else player_list[OaRand.rand() % player_list.size()]
+
 func team_for(p: Dictionary, idx: int) -> int:
 	if teamplay:
 		return int(TYPE_TEAM.get(p["type"], 0))
@@ -518,7 +535,7 @@ func step(delta: float) -> void:
 			continue   # BorgNet: taken off with the console's "bots"
 		if float(p["dead_t"]) >= 0.0 and game.time - float(p["dead_t"]) >= (BOT_RESPAWN if p["uid"] else 0.0) and not is_out(p):
 			if p["uid"]:
-				p["type"] = player_list[OaRand.rand() % player_list.size()]
+				p["type"] = bot_type(i)
 			_spawn(i)
 	var me: Dictionary = players[0]
 	if net and not net.joined:
