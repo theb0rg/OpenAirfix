@@ -45,6 +45,12 @@ var net_port := 19400
 var net_gamename := ""
 var net_max := 8
 var connect_lookup := false   # BorgNet: --connect — poziom z zapytania do serwera
+# BorgNet: CT110 server extras (borgnet_server.gd): --rcon-port, --rotate-rounds, --level-list, --state-dir, --instance
+var bn_rcon_port := 0
+var bn_rotate_rounds := 0
+var bn_level_list := ""
+var bn_state_dir := ""
+var bn_instance := ""
 var net_extended := false     # BorgNet: --net-extended — serwer / gra tylko Rozszerzonej, z jej maszynami
 
 var mission: OaMission
@@ -282,6 +288,11 @@ func _parse_args() -> void:
 			connect_lookup = true
 		elif a.begins_with("--name="): pilot_name = _callsign(a.substr(7))
 		elif a == "--net-extended": net_extended = true
+		elif a.begins_with("--rcon-port="): bn_rcon_port = int(a.substr(12))
+		elif a.begins_with("--rotate-rounds="): bn_rotate_rounds = maxi(0, int(a.substr(16)))
+		elif a.begins_with("--level-list="): bn_level_list = a.substr(13)
+		elif a.begins_with("--state-dir="): bn_state_dir = a.substr(12)
+		elif a.begins_with("--instance="): bn_instance = a.substr(11)
 		elif a.begins_with("--net-name="): net_gamename = a.substr(11)
 		elif a.begins_with("--net-max="): net_max = clampi(int(a.substr(10)), 2, 16)
 	if connect_lookup and dogfight_level == "":
@@ -4955,7 +4966,55 @@ func _after(t: float, f: Callable) -> void:
 	tm.timeout.connect(tm.queue_free)
 	tm.start()
 
+# BorgNet: quick join (--connect) comes back by itself when its server went away (a new level, a restart, a
+# timeout): it asks the server every second and loads the mission again when it answers (the server's level,
+# the same callsign and plane). Gives up after REJOIN_MAX_S.
+const REJOIN_MAX_S := 180.0
+var _rejoin_t := -1.0
+var _rejoin_c = null
+var _rejoin_sent := -100000
+var no_rejoin := false   # kicked (dogfight.net_message)
+
+func rejoin_when_back() -> void:
+	if not connect_lookup or net_mode != "join" or _rejoin_t >= 0.0 or no_rejoin:
+		return
+	_rejoin_t = 0.0
+	_push_msg("Lost the server. Joining again when it is back…", 8.0)
+	_log("BorgNet: serwer zniknął — ponowne dołączenie, gdy odpowie")
+
+func _rejoin_step(delta: float) -> bool:   # true: the mission is being loaded again
+	if _rejoin_t < 0.0:
+		return false
+	_rejoin_t += delta
+	if _rejoin_t > REJOIN_MAX_S:
+		_rejoin_t = -1.0
+		if _rejoin_c:
+			_rejoin_c.sock.close()
+			_rejoin_c = null
+		_push_msg("The server did not come back.", 10.0)
+		return false
+	if _rejoin_c == null:
+		_rejoin_c = OaNetUdp.Client.new()
+		if not _rejoin_c.open():
+			_rejoin_c = null
+			return false
+	var now := Time.get_ticks_msec()
+	if now - _rejoin_sent >= 1000:
+		_rejoin_c.enum_servers(net_port, net_addr)
+		_rejoin_sent = now
+	for m in _rejoin_c.poll(now):
+		if int(m.get("type", 0)) == OaNetUdp.SERVER_INFO and _rejoin_t >= 1.5:
+			_rejoin_c.sock.close()
+			_rejoin_c = null
+			_rejoin_t = -1.0
+			_log("BorgNet: serwer znów odpowiada — dołączanie")
+			get_tree().change_scene_to_file("res://scenes/mission.tscn")
+			return true
+	return false
+
 func _process(delta: float) -> void:
+	if _rejoin_step(delta):
+		return
 	Controls.reset_tick()
 	_update_mouse_capture()
 	_update_obj_lights(delta)
@@ -5289,6 +5348,11 @@ func _update_camera(delta: float) -> void:
 		camera.look_at(pos, Vector3.UP)
 	if OS.has_environment("OA_CAM_TRACE"):   # BorgNet test: each drawn frame — real time, camera, drawn plane
 		_log("CAMTRACE %d %s %s" % [Time.get_ticks_usec(), cam, pos])
+		for u in actors:   # and every other plane where it is drawn (network: the remote ones)
+			var ra: Dictionary = actors[u]
+			if u != player_uid and ra.get("alive", false) and ra["node"] is OaAircraft and (ra["node"] as Node3D).visible:
+				var drawn: Node3D = ra["node"].get_child(0) if ra["node"].get_child_count() > 0 else ra["node"]   # the model
+				_log("PLANETRACE %d %d %s" % [Time.get_ticks_usec(), u, drawn.get_global_transform_interpolated().origin])
 
 var _cam_pos := Vector3()
 var _cam_prev := Vector3()   # BorgNet: the step before _cam_pos (smooth flight)

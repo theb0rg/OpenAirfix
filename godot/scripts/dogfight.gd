@@ -32,8 +32,10 @@ const AIRCRAFT_LIST := ["AcMustang", "AcHurricane", "AcSpitfire", "AcDauntless",
 # właściwość 8 typu (typeCreate AirCraft.type, work/research/aircraft_types.md) [kod]
 const TYPE_TEAM := {"AcMustang": 1, "AcHellcat": 1, "AcDauntless": 1, "AcZero": 3, "AcStuka": 3, "AcBf109": 3,
 	"AcFw190": 3, "AcMe262": 3, "AcFiatG50": 3, "AcSpitfire": 1, "AcHurricane": 1, "AcTyphoon": 1,
-	"AcBlackWidow": 1, "AcKomet": 3}
+	"AcBlackWidow": 1, "AcKomet": 3,
+	"AcHoverfly": 1, "AcF16": 1, "AcKolibri": 3}   # BorgNet: the Extended machines in team play (US / German)
 const BOT_RESPAWN := 3.0      # [projekt własny]
+const BOT_STAGGER := 0.6      # BorgNet: seconds between the bots' take-offs
 
 var game: Node3D
 var level := ""
@@ -52,6 +54,7 @@ var lbl_prompt: Label
 var status_win: Control
 var settings: Control         # GuiMultiplayer
 var state := 0                # +0x560: 0 — okno ustawień, 2 — wybrano model [kod]
+var bn = null   # BorgNet: CT110 server extras (borgnet_server.gd: console, level rotation)
 var net: OaNetGame = null     # Etap 193: gra sieciowa (serwer albo klient); players[i]["net"] = numer gracza sieciowego
 var _net_applying := false
 var _spawn_req_t := -100.0   # czas ostatniej prośby o pojawienie (0x17)
@@ -96,10 +99,16 @@ func setup(g: Node3D, lvl: String, bots: int, frag_lim: int, time_lim: float, te
 		var bt: String = player_list[OaRand.rand() % player_list.size()]
 		if OS.has_environment("OA_DF_BOT_TYPE") and i % 2 == 0:   # test Etapu 290: co drugi bot tego typu
 			bt = OS.get_environment("OA_DF_BOT_TYPE")
+		# BorgNet: the bots take off BOT_STAGGER apart, not all in the same frame on the same few start positions
 		players.append({"name": "Bot %d" % (i + 1), "type": bt, "team": 0,
-			"frags": 0, "deaths": 0, "uid": 0, "bot": true, "dead_t": 0.0, "joined": false, "net": 0})
+			"frags": 0, "deaths": 0, "uid": 0, "bot": true, "dead_t": BOT_STAGGER * i, "joined": false, "net": 0})
 	game._log("pojedynek: poziom %s, botów %d, limit zestrzeleń %d, limit czasu %.1f min, gra zespołowa %s" % [
 		lvl, bots, frag_lim, time_lim, team])
+	# BorgNet: console and level rotation of the CT110 servers (borgnet_server.gd)
+	if net and net.is_server and (int(g.bn_rcon_port) > 0 or int(g.bn_rotate_rounds) > 0):
+		bn = load("res://scripts/borgnet_server.gd").new()
+		add_child(bn)
+		bn.setup(self, g)
 	lbl_prompt = Label.new()
 	lbl_prompt.add_theme_font_size_override("font_size", 20)
 	lbl_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -206,7 +215,20 @@ func _start_pos() -> Array:
 				break
 		if free:
 			return sp[i]
-	return sp[order[0]]
+	# BorgNet: every position taken — the one farthest from the nearest live plane (was: a random taken one)
+	var best: int = order[0]
+	var best_d := -1.0
+	for i in order:
+		var gp := OaMission.game_position(sp[i][1])
+		var near := INF
+		for u in game.actors:
+			var a: Dictionary = game.actors[u]
+			if a["alive"] and a["node"] is OaAircraft:
+				near = minf(near, (a["node"] as Node3D).global_position.distance_to(gp))
+		if near > best_d:
+			best_d = near
+			best = i
+	return sp[best]
 
 # GetStartPosition bez AddStartPos (Dogfight.mode 0x10002377…0x10002546) [kod, Etap 115]: pokoje od GetFirstRoom
 # (GetNextRoom), w każdym pierwszy węzeł CcNull o nazwie „<pokój>_import_cam” (_stricmp), a gdy go brak —
@@ -469,11 +491,15 @@ func status_text() -> String:
 	return s
 
 func step(delta: float) -> void:
+	if net:
+		net.correct_step(delta)   # BorgNet: smooth corrections of the other planes (net_game._blend_from)
 	if over:
 		lbl_prompt.text = ""
 		# Etap 241: nowa runda u serwera (Refresh Dogfight.mode 0x10001dd8…, tylko NfServer::IsLocal) — gdy wszyscy
 		# gracze aktywni (+0x28) [kod]
 		if net and net.is_server and net.all_players_active():
+			if bn and bn.round_over():   # BorgNet: the next level instead of a new round
+				return
 			_round_restart_server()
 		return
 	# limit czasu co sekundę (Refresh 0x10001330…) [kod]; Etap 210: tylko u serwera — warunek NfServer::IsLocal
@@ -488,6 +514,8 @@ func step(delta: float) -> void:
 		var p: Dictionary = players[i]
 		if not p["bot"]:
 			continue   # gracze sieciowi pojawiają się sami (EVENT_SPAWNED)
+		if p.get("leaving", false):
+			continue   # BorgNet: taken off with the console's "bots"
 		if float(p["dead_t"]) >= 0.0 and game.time - float(p["dead_t"]) >= (BOT_RESPAWN if p["uid"] else 0.0) and not is_out(p):
 			if p["uid"]:
 				p["type"] = player_list[OaRand.rand() % player_list.size()]
@@ -685,6 +713,7 @@ func _connected_msg() -> void:
 
 func net_disconnected(why: String) -> void:
 	game._push_msg(why, 10.0)
+	game.rejoin_when_back()   # BorgNet: quick join comes back by itself
 	for i in range(players.size() - 1, 0, -1):
 		net_remove_player(int(players[i]["net"]), "")
 
@@ -952,6 +981,8 @@ func net_message(text: String) -> void:
 	if net and not net.is_server and (text.begins_with("Ostatni w powietrzu:") or text.begins_with("Last one flying:")):   # Etap 284 (BorgNet: English too)
 		_end(-1, text)
 		return
+	if text.begins_with("You were kicked"):
+		game.no_rejoin = true   # BorgNet: borgnet_server.gd KICKED
 	if text != "":
 		game._push_msg(text, 5.0)
 		game._log("sieć: komunikat „%s”" % text)
@@ -988,7 +1019,7 @@ func _check_lives() -> void:
 		and game.autopilot != "dogfight" and not OS.has_environment("OA_DF_SPAWN_IDLE")
 	for i in players.size():
 		var p: Dictionary = players[i]
-		if not (sits_out and i == 0):
+		if not (sits_out and i == 0) and not p.get("leaving", false):
 			n += 1
 			if not is_out(p):
 				left.append(p)
@@ -1138,8 +1169,8 @@ func _round_restart_server() -> void:
 		p["frags"] = 0
 		p["deaths"] = 0
 		p.erase("out_msg")   # Etap 284: nowa runda — życia od nowa
-		if p["bot"]:
-			p["dead_t"] = game.time   # BorgNet: the bots fly again (the network players respawn themselves)
+		if p["bot"]:   # BorgNet: the bots fly again (the network players respawn themselves), 1 s on, staggered
+			p["dead_t"] = game.time - BOT_RESPAWN + 1.0 + BOT_STAGGER * float(players.find(p))
 	net.send(OaNetEvent.make(net.ROUND_START, 0xfe000000), true, 0, true)
 	over = false
 	game.result = ""

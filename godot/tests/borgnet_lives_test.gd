@@ -110,7 +110,10 @@ func _init() -> void:
 	g.time = 80.0
 	df.over = true
 	df._round_restart_server()
-	check("boty po nowej rundzie", float(df.players[2]["dead_t"]) == 80.0 and float(df.players[3]["dead_t"]) == 80.0 and float(df.players[1]["dead_t"]) == -1.0)
+	# bots fly again 1 s into the new round, BOT_STAGGER apart (dead_t + BOT_RESPAWN = take-off)
+	var t1: float = float(df.players[2]["dead_t"]) + df.BOT_RESPAWN
+	var t2: float = float(df.players[3]["dead_t"]) + df.BOT_RESPAWN
+	check("boty po nowej rundzie %.2f %.2f" % [t1, t2], is_equal_approx(t1, 81.0 + df.BOT_STAGGER * 2) and is_equal_approx(t2, 81.0 + df.BOT_STAGGER * 3) and float(df.players[1]["dead_t"]) == -1.0)
 	check("wyniki od nowa", df.players[1]["frags"] == 0 and df.players[2]["deaths"] == 0 and not df.over)
 	df.status_win.free(); df.net.free(); df.free(); g.free()
 	print("WYNIK: %d błędów" % errors)
