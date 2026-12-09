@@ -56,7 +56,7 @@ static var vars := {}             # zmienne konsoli z wierszy „sets <nazwa> "<
 static var mouse_invert := true
 static var mouse_view := true
 static var mouse_flight := false
-static var level_turns := true   # BorgNet: level_turn.gd ([sterowanie] poziome_zakrety)
+static var level_turns := false  # BorgNet: level_turn.gd, opt-in ([sterowanie] asystent_zakretow=true)
 static var heli_drone := true      # Etap 303 (E10, pkt 20): śmigłowiec gracza sterowany jak dron [rozszerzenie]
 static var drone_mode2 := true     # tryb 2 (lewa gałka: wznoszenie + obrót); false — tryb 1 (zamiana gałek)
 static var mouse_sens := 0.012
@@ -107,7 +107,7 @@ static func load_all(game_dir: String) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://openairfix.cfg") == OK:
 		mouse_flight = bool(cfg.get_value("sterowanie", "mysz_w_locie", mouse_flight))
-		level_turns = bool(cfg.get_value("sterowanie", "poziome_zakrety", level_turns))
+		level_turns = bool(cfg.get_value("sterowanie", "asystent_zakretow", level_turns))
 		mouse_sens = float(cfg.get_value("sterowanie", "czulosc_myszy", mouse_sens))
 		pad_profile = String(cfg.get_value("sterowanie", "profil", pad_profile))
 		heli_drone = bool(cfg.get_value("sterowanie", "smiglowiec_dron", heli_drone))
@@ -161,7 +161,7 @@ static func save() -> void:
 	cfg.set_value("sterowanie", "czulosc_myszy", mouse_sens)
 	cfg.set_value("sterowanie", "profil", pad_profile)
 	cfg.set_value("sterowanie", "smiglowiec_dron", heli_drone)
-	cfg.set_value("sterowanie", "poziome_zakrety", level_turns)
+	cfg.set_value("sterowanie", "asystent_zakretow", level_turns)
 	cfg.set_value("sterowanie", "dron_tryb2", drone_mode2)
 	cfg.set_value("sterowanie", "os_przechylenie", axis_roll)
 	cfg.set_value("sterowanie", "os_wysokosc", axis_pitch)

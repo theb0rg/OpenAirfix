@@ -1,7 +1,8 @@
 extends RefCounted
 # (no class_name: mission_game preloads it by path, so a player's synced copy needs no new class cache)
-# BorgNet: level turns for the player's plane (openairfix.cfg [sterowanie] poziome_zakrety=false or OA_LEVEL_TURNS=0
-# turns it off; Controls.level_turns). The original's bank step pushes the nose up by |bank|·m·f·0.014 (AirCraft.type
+# BorgNet: level turns for the player's plane — off by default, the original's lift in turns stays (openairfix.cfg
+# [sterowanie] asystent_zakretow=true turns it on, OA_LEVEL_TURNS=0 off again; Controls.level_turns).
+# The key replaced poziome_zakrety (on by default for one day), so a saved poziome_zakrety=true does nothing. The original's bank step pushes the nose up by |bank|·m·f·0.014 (AirCraft.type
 # 0x10004b9a…0x10004c77, the port copies it), more than full elevator (0.008 a unit) at 40° of bank, and nothing pulls
 # the nose back: in the port a held turn key climbed, turned about twice as fast as the original was measured to
 # (FLIGHT_MODEL.md, Etap 152: 0.48 rad/s at 0.39 rad of bank) and left the nose ~23° up for good. While the plane is
