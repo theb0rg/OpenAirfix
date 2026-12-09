@@ -45,6 +45,7 @@ var net_port := 19400
 var net_gamename := ""
 var net_max := 8
 var connect_lookup := false   # BorgNet: --connect — poziom z zapytania do serwera
+const LevelTurn = preload("res://scripts/level_turn.gd")   # BorgNet: level turns for the player
 # BorgNet: CT110 server extras (borgnet_server.gd): --rcon-port, --rotate-rounds, --level-list, --state-dir, --instance
 var bn_rcon_port := 0
 var bn_rotate_rounds := 0
@@ -4057,6 +4058,9 @@ func _physics_process(delta: float) -> void:
 		_log("obserwacja %s: pos=%s żywy=%s ai=%s%s" % [watch, w["node"].global_position, w["alive"], w["ai"], info])
 	if result == "":
 		mission.refresh(delta)
+	if OS.has_environment("OA_PAUSE_AT") and not has_meta("paused_at") and time >= float(OS.get_environment("OA_PAUSE_AT")):
+		set_meta("paused_at", true)   # BorgNet test: the Esc menu at that time (screenshots of its text)
+		_set_paused(true)
 	if quit_after > 0 and time >= quit_after:
 		_finish_test()
 
@@ -4358,8 +4362,8 @@ func _player_input(delta: float) -> void:
 			ac.drone_side = di.w
 			ac.throttle = 1.0   # wirnik zawsze na obrotach; moc reguluje wznoszenie
 		if drone: pass
-		elif Controls.held("+thrustinc") or Input.is_key_pressed(KEY_W): thr += 1.0
-		if not drone and (Controls.held("+thrustdec") or Input.is_key_pressed(KEY_S)): thr -= 1.0
+		elif Controls.held("+thrustinc") or (Controls.free_key("w") and Input.is_key_pressed(KEY_W)): thr += 1.0
+		if not drone and (Controls.held("+thrustdec") or (Controls.free_key("s") and Input.is_key_pressed(KEY_S))): thr -= 1.0
 		if Controls.held("+pitchup"): elev -= 1.0
 		if Controls.held("+pitchdown"): elev += 1.0
 		if Controls.held("+bankleft"): ail -= 1.0
@@ -4378,6 +4382,12 @@ func _player_input(delta: float) -> void:
 			ac.throttle = jt
 		fire = Controls.held("+primattack") or (Controls.mouse_flight and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 		fire2 = Controls.held("+secattack") or (Controls.mouse_flight and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+		# BorgNet: level turns (level_turn.gd) — banked with no pitch input, the nose holds its pitch
+		if not drone and not ac.heli and Controls.level_turns and not Controls.mouse_flight and not ac.is_on_ground() \
+				and OS.get_environment("OA_LEVEL_TURNS") != "0":
+			elev = LevelTurn.elevator(ac, elev, delta)
+		else:
+			LevelTurn.reset(ac)
 	var gseg: Array = []
 	for seg in gctl:   # diagnostyka Etapu 156 / 159 (OA_GCTL="t0,gaz,ster_wys,lotki;t1,…") — ostatni odcinek z t ≤ czas
 		if seg.size() == 4 and time >= seg[0]:

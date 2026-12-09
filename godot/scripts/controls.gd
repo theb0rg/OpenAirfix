@@ -56,6 +56,7 @@ static var vars := {}             # zmienne konsoli z wierszy „sets <nazwa> "<
 static var mouse_invert := true
 static var mouse_view := true
 static var mouse_flight := false
+static var level_turns := true   # BorgNet: level_turn.gd ([sterowanie] poziome_zakrety)
 static var heli_drone := true      # Etap 303 (E10, pkt 20): śmigłowiec gracza sterowany jak dron [rozszerzenie]
 static var drone_mode2 := true     # tryb 2 (lewa gałka: wznoszenie + obrót); false — tryb 1 (zamiana gałek)
 static var mouse_sens := 0.012
@@ -106,6 +107,7 @@ static func load_all(game_dir: String) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://openairfix.cfg") == OK:
 		mouse_flight = bool(cfg.get_value("sterowanie", "mysz_w_locie", mouse_flight))
+		level_turns = bool(cfg.get_value("sterowanie", "poziome_zakrety", level_turns))
 		mouse_sens = float(cfg.get_value("sterowanie", "czulosc_myszy", mouse_sens))
 		pad_profile = String(cfg.get_value("sterowanie", "profil", pad_profile))
 		heli_drone = bool(cfg.get_value("sterowanie", "smiglowiec_dron", heli_drone))
@@ -159,6 +161,7 @@ static func save() -> void:
 	cfg.set_value("sterowanie", "czulosc_myszy", mouse_sens)
 	cfg.set_value("sterowanie", "profil", pad_profile)
 	cfg.set_value("sterowanie", "smiglowiec_dron", heli_drone)
+	cfg.set_value("sterowanie", "poziome_zakrety", level_turns)
 	cfg.set_value("sterowanie", "dron_tryb2", drone_mode2)
 	cfg.set_value("sterowanie", "os_przechylenie", axis_roll)
 	cfg.set_value("sterowanie", "os_wysokosc", axis_pitch)
@@ -419,15 +422,20 @@ static func joy_throttle() -> float:
 # tył, „zwrot w lewo / w prawo” (← →) — bok. Pad: tryb 2 — lewa gałka wznoszenie (↑↓) i obrót (←→), prawa przód (↑↓)
 # i bok (←→); tryb 1 — gałki zamienione w pionie (lewa ↑↓ przód, prawa ↑↓ wznoszenie). Joystick: drążek ↑↓ przód,
 # ←→ bok, skręt drążka (oś 2) obrót, przepustnica (oś gazu) wznoszenie (środek = zawis).
+# BorgNet: W/S (extra throttle) and A/D (drone yaw) are wired to the letters only while user.ini binds nothing else to
+# them — with the BorgNet WASD layout W/S pitch and A/D bank, and W also gave throttle, S took it away.
+static func free_key(k: String) -> bool:
+	return not binds.has(k)
+
 static func drone_inputs() -> Vector4:
 	var c := 0.0
 	var y := 0.0
 	var f := 0.0
 	var sd := 0.0
-	if held("+thrustinc") or Input.is_key_pressed(KEY_W): c += 1.0
-	if held("+thrustdec") or Input.is_key_pressed(KEY_S): c -= 1.0
-	if Input.is_key_pressed(KEY_A): y -= 1.0
-	if Input.is_key_pressed(KEY_D): y += 1.0
+	if held("+thrustinc") or (free_key("w") and Input.is_key_pressed(KEY_W)): c += 1.0
+	if held("+thrustdec") or (free_key("s") and Input.is_key_pressed(KEY_S)): c -= 1.0
+	if free_key("a") and Input.is_key_pressed(KEY_A): y -= 1.0
+	if free_key("d") and Input.is_key_pressed(KEY_D): y += 1.0
 	if held("+pitchup"): f += 1.0
 	if held("+pitchdown"): f -= 1.0
 	if held("+bankleft"): sd -= 1.0
