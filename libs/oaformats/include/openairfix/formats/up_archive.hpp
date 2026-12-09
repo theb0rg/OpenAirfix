@@ -66,9 +66,14 @@ public:
     std::optional<std::vector<uint8_t>> read(std::string_view path) const;
     bool exists(std::string_view path) const;
     const std::vector<std::shared_ptr<UpArchive>>& archives() const { return archives_; }
+    // BorgNet: plik luzem w katalogu gry (bez rozróżniania wielkości liter), gdy archiwa go nie mają —
+    // oryginał czyta pliki z dysku (poziomy i kamuflaże społeczności). Pusta ścieżka: brak.
+    std::filesystem::path loose(std::string_view path) const;
+    const std::filesystem::path& game_dir() const { return game_dir_; }
 
 private:
     std::vector<std::shared_ptr<UpArchive>> archives_;
+    std::filesystem::path game_dir_;
 };
 
 } // namespace oa::formats
