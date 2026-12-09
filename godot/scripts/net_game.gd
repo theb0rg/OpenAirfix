@@ -1526,8 +1526,10 @@ func _apply_game_event(code: int, ev: Dictionary) -> void:
 			match code:
 				SETPOS:
 					n.global_position = _gv(_rv3(d, 0))
+					n.reset_physics_interpolation()   # BorgNet: placed, not flown there
 				SETMATRIXROT:
 					n.global_transform.basis = basis_from_rows(_read_rows(d, 0))
+					n.reset_physics_interpolation()
 				SETROOM:
 					if n is OaAircraft and int(d.decode_u32(0)) > 0:
 						(n as OaAircraft).set_room(int(d.decode_u32(0)) - 1)
