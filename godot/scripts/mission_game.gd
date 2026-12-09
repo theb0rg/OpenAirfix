@@ -45,7 +45,8 @@ var net_port := 19400
 var net_gamename := ""
 var net_max := 8
 var connect_lookup := false   # BorgNet: --connect — poziom z zapytania do serwera
-const LevelTurn = preload("res://scripts/level_turn.gd")   # BorgNet: level turns for the player
+# BorgNet: level turns for the player (level_turn.gd), loaded at run time: a copy without the file still starts
+var level_turn = load("res://scripts/level_turn.gd") if ResourceLoader.exists("res://scripts/level_turn.gd") else null
 # BorgNet: CT110 server extras (borgnet_server.gd): --rcon-port, --rotate-rounds, --level-list, --state-dir, --instance
 var bn_rcon_port := 0
 var bn_rotate_rounds := 0
@@ -4383,11 +4384,13 @@ func _player_input(delta: float) -> void:
 		fire = Controls.held("+primattack") or (Controls.mouse_flight and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 		fire2 = Controls.held("+secattack") or (Controls.mouse_flight and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 		# BorgNet: level turns (level_turn.gd) — banked with no pitch input, the nose holds its pitch
-		if not drone and not ac.heli and Controls.level_turns and not Controls.mouse_flight and not ac.is_on_ground() \
+		if level_turn == null:
+			pass
+		elif not drone and not ac.heli and Controls.level_turns and not Controls.mouse_flight and not ac.is_on_ground() \
 				and OS.get_environment("OA_LEVEL_TURNS") != "0":
-			elev = LevelTurn.elevator(ac, elev, delta)
+			elev = level_turn.elevator(ac, elev, delta)
 		else:
-			LevelTurn.reset(ac)
+			level_turn.reset(ac)
 	var gseg: Array = []
 	for seg in gctl:   # diagnostyka Etapu 156 / 159 (OA_GCTL="t0,gaz,ster_wys,lotki;t1,…") — ostatni odcinek z t ≤ czas
 		if seg.size() == 4 and time >= seg[0]:
