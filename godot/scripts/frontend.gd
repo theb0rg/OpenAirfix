@@ -1667,6 +1667,12 @@ func _df_discover() -> void:
 			return
 	df_disc.enum_servers(OaNetUdp.PORT)                 # rozgłoszenie 255.255.255.255 (EnumServers 0x10056300) [kod]
 	df_disc.enum_servers(OaNetUdp.PORT, "127.0.0.1")    # ten sam komputer (rozgłoszenie nie zawsze wraca do nadawcy)
+	# BorgNet: też książka adresowa (address_* z user.ini), jak „Odśwież listę” oryginału (0x40c760) — serwer
+	# za routerem lub VPN-em, do którego rozgłoszenie nie dociera, widać też na ekranie sieci E10
+	for k in Controls.vars:
+		var addr := String(Controls.vars[k])
+		if String(k).begins_with("address_") and addr != "":
+			df_disc.enum_servers(OaNetUdp.PORT, addr)
 
 func _df_net_poll(d: float) -> void:
 	if df_disc == null:

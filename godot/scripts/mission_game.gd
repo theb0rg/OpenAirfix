@@ -44,6 +44,7 @@ var net_addr := "127.0.0.1"
 var net_port := 19400
 var net_gamename := ""
 var net_max := 8
+var connect_lookup := false   # BorgNet: --connect — poziom z zapytania do serwera
 
 var mission: OaMission
 var pid := 0
@@ -265,8 +266,22 @@ func _parse_args() -> void:
 			var hp: String = a.substr(11)
 			net_addr = hp.get_slice(":", 0)
 			if hp.contains(":"): net_port = int(hp.get_slice(":", 1))
+		# BorgNet: --connect=IP[:port] — prosto na serwer: poziom z odpowiedzi serwera (+0x74, jak lista serwerów),
+		# bez okna „Ustawienia gracza” (maszyna z playertype / --aircraft); --name= to samo co --pilot=
+		elif a.begins_with("--connect="):
+			net_mode = "join"
+			var hp_c: String = a.substr(10)
+			net_addr = hp_c.get_slice(":", 0)
+			if hp_c.contains(":"): net_port = int(hp_c.get_slice(":", 1))
+			df_skip_settings = true
+			connect_lookup = true
+		elif a.begins_with("--name="): pilot_name = _callsign(a.substr(7))
 		elif a.begins_with("--net-name="): net_gamename = a.substr(11)
 		elif a.begins_with("--net-max="): net_max = clampi(int(a.substr(10)), 2, 16)
+	if connect_lookup and dogfight_level == "":
+		dogfight_level = _server_level(net_addr, net_port)
+		if dogfight_level == "":
+			dogfight_level = "A_Clean_Fight"   # serwer nie odpowiada: dołączenie samo zgłosi błąd połączenia
 	if dogfight_level != "":
 		mission_name = dogfight_level
 	if user_mission != "":
@@ -364,9 +379,45 @@ func _start_mission() -> void:
 	mission.fire_event(pid, "SetupServer")
 	mission.fire_event(pid, "SetupClient")
 
+# BorgNet: poziom, na którym gra serwer — Query → SERVER_INFO (jak „Odśwież listę”), do 4 s
+func _server_level(addr: String, port: int) -> String:
+	var c := OaNetUdp.Client.new()
+	if not c.open():
+		return ""
+	var start := Time.get_ticks_msec()
+	var sent := -1000
+	var level := ""
+	while level == "" and Time.get_ticks_msec() - start < 4000:
+		var now := Time.get_ticks_msec()
+		if now - sent >= 500:
+			c.enum_servers(port, addr)
+			sent = now
+		for m in c.poll(now):
+			if int(m.get("type", 0)) == OaNetUdp.SERVER_INFO:
+				level = String((m["info"] as Dictionary).get("level", ""))
+		if level == "":
+			OS.delay_msec(50)
+	c.sock.close()
+	print("BorgNet: serwer %s:%d — %s" % [addr, port, level if level != "" else "brak odpowiedzi"])
+	return level
+
+# BorgNet: znak wywoławczy jak w oryginale (do 16 znaków ASCII, bez spacji); litery nordyckie bez znaków
+static func _callsign(raw: String) -> String:
+	var t := raw.strip_edges()
+	for pair in [["å", "a"], ["ä", "a"], ["ö", "o"], ["Å", "A"], ["Ä", "A"], ["Ö", "O"], ["æ", "ae"], ["Æ", "AE"], ["ø", "o"], ["Ø", "O"], ["ü", "u"], ["é", "e"]]:
+		t = t.replace(pair[0], pair[1])
+	var out := ""
+	for ch in t:
+		var code := ch.unicode_at(0)
+		if code > 32 and code < 127 and ch != "\"":
+			out += ch
+	return out.substr(0, 16) if out != "" else "Pilot"
+
 static var _log_file: FileAccess = null   # OA_LOG_FILE: dziennik zapisywany na bieżąco (stdout do pliku jest buforowany) [diagnostyka]
 func _log(s: String) -> void:
 	mission_log.append("[%7.2f] %s" % [time, s])
+	if mission_log.size() > 5000:   # BorgNet: serwer działa godzinami; dziennik w pamięci bez limitu rósł
+		mission_log = mission_log.slice(-4000)
 	print("[%7.2f] %s" % [time, s])
 	if OS.has_environment("OA_LOG_FILE"):
 		if _log_file == null:   # dopisywanie (bez obcinania pliku przy ponownym otwarciu)

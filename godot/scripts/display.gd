@@ -138,7 +138,8 @@ static func _headless() -> bool:
 static func apply(tree: SceneTree) -> void:
 	if not _loaded:
 		load_settings()
-	Engine.max_fps = fps_limit
+	# BorgNet: bez okna (serwer) limit 0 = pętla bez przerwy na całym rdzeniu; tam domyślnie 60 klatek
+	Engine.max_fps = 60 if fps_limit == 0 and _headless() else fps_limit
 	if tree and tree.root:
 		tree.root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][MSAA.find(msaa) if msaa in MSAA else 1]
 		apply_viewport(tree.root, true)
