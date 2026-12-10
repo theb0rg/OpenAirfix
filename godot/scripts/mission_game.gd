@@ -78,7 +78,6 @@ var spawn_requested := false
 var spawned_fired := false
 var mission_log: Array[String] = []
 var gctl: Array = []   # diagnostyka Etapu 156 (OA_GCTL)
-
 # ------------------------------------------------------------------ start
 
 var oa_dub := preload("res://scripts/dubbing.gd").new()
@@ -2013,6 +2012,8 @@ func create_actor(type: String, name: String, room: String, pos: Vector3, rot: V
 		var ac := OaAircraft.new()
 		_apply_aircraft_type(ac, type)
 		ac.add_child(model)
+		if OaDisplay.smooth():
+			ac.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # (display.gd)
 		root = ac
 		if OaExtAircraft.is_jet(type) and model is Node3D:   # Etap 311: płomień i smuga z dyszy [rozszerzenie]
 			OaJetFlame.attach(model as Node3D, ac)
@@ -2034,6 +2035,7 @@ func create_actor(type: String, name: String, room: String, pos: Vector3, rot: V
 		# dostawał tylko gracz (i pojedynek), a samoloty AI z CreateActor startowały tyłem.
 		basis = basis * Basis(Vector3.UP, PI)
 	root.global_transform = Transform3D(basis, OaMission.game_position(pos))
+	root.reset_physics_interpolation()   # placed, not flown there
 	var uid := _new_actor(name, type, root, kind)
 	var a: Dictionary = actors[uid]
 	a["room"] = room
@@ -2135,6 +2137,8 @@ func _apply_aircraft_type(ac: OaAircraft, type: String) -> void:
 	ac.mass = t.get("mass_70", 100.0)
 	ac.type_scale = t.get("scale_e0", 1.0)
 	ac.tick_rate = 1000.0 / 12.0  # stały krok 12 ms (AfVehicle, docs/FLIGHT_MODEL.md)
+	if OaDisplay.smooth():
+		ac.tick_rate = float(Engine.physics_ticks_per_second)   # one step per physics frame (display.gd)
 	# paliwo: stan = maksimum = pole typu +0x6c (AfVehicle 0x1001aad7) [kod]
 	ac.fuel_max = float(t.get("fuel_6c", 100.0))
 	ac.heli = bool(t.get("heli", false))   # Etap 289 (E8): tryb śmigłowca [rozszerzenie]
@@ -4914,7 +4918,8 @@ func _after(t: float, f: Callable) -> void:
 # (OaAircraft.get_visual_transform, GroundBody / WaterUnit.visual_xf), a w każdej klatce rysowany jest stan pośredni.
 # Na początku kroku fizyki wszystko wraca na miejsce (_vis_reset) — rozgrywka widzi to samo co bez wygładzania.
 # Bez okna (testy, serwer) wyłączone; OA_NO_VIS_INTERP=1 — wyłączenie do porównań.
-var _vis_on := DisplayServer.get_name() != "headless" and not OS.has_environment("OA_NO_VIS_INTERP")
+# Smooth flight already draws the plane between physics frames. This smoother stays when that is off.
+var _vis_on := DisplayServer.get_name() != "headless" and not OS.has_environment("OA_NO_VIS_INTERP") and not OaDisplay.smooth()
 var _vis := {}   # węzeł → [przedostatnie, poprzednie, bieżące] położenie po kroku fizyki
 # zegar obrazu: czas klatki mierzony przez proces waha się o ±1–2 ms, choć ekran pokazuje klatki równo — obraz idzie
 # według wygładzonego czasu klatki, a różnica do czasu gry jest stopniowo zerowana (skok > 20 ms — od razu)
@@ -5022,11 +5027,16 @@ func _vis_interpolate() -> void:
 				(bl["node"] as Node3D).global_transform = _vis_at(bl["vis"])
 
 func _vis_xf(n: Node3D) -> Transform3D:
+	# Smooth flight draws the plane with Godot's physics interpolation.
+	if OaDisplay.smooth():
+		return n.get_global_transform_interpolated()
 	if _vis_on and _vis.has(n):
 		return _vis_at(_vis[n])
 	return n.global_transform
 
 func _vis_pos(n: Node3D) -> Vector3:
+	if OaDisplay.smooth():
+		return n.get_global_transform_interpolated().origin
 	if _vis_on and _vis.has(n):
 		return _vis_at(_vis[n]).origin
 	return n.global_position
@@ -5426,11 +5436,14 @@ func _update_camera(delta: float) -> void:
 			_cam_rel = _cam_pos - tp
 	_cam_tpos = pos
 	_cam_to = o
-	var cam := pos + (_cam_rel_prev.lerp(_cam_rel, clampf(_cam_acc / 0.012, 0.0, 1.0)) if _vis_on else _cam_rel)
+	# The camera steps every 12 ms. The frame shows the offset between the last two steps.
+	var cam := pos + (_cam_rel_prev.lerp(_cam_rel, clampf(_cam_acc / 0.012, 0.0, 1.0)) if _vis_on or OaDisplay.smooth() else _cam_rel)
 	cam = _cam_clip(n, pos, cam)
 	camera.global_position = cam
 	if not cam.is_equal_approx(pos):
 		camera.look_at(pos, Vector3.UP)
+	if OS.has_environment("OA_CAM_TRACE"):   # each drawn frame — real time, camera, drawn plane
+		_log("CAMTRACE %d %s %s" % [Time.get_ticks_usec(), cam, pos])
 
 func _cam_clip(n: Node3D, pos: Vector3, cam: Vector3) -> Vector3:
 	if OaAircraft.world_room_count() > 0 and n is OaAircraft:
