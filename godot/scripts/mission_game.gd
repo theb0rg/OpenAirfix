@@ -146,6 +146,8 @@ func _ready() -> void:
 		add_child.call_deferred(load("res://tests/_dbg165.gd").new())
 	if OS.has_environment("OA_RADAR_DBG"):   # diagnostyka Etapu 162: aktorzy w zasięgu radaru
 		add_child.call_deferred(load("res://tests/_radar_dbg.gd").new())
+	if OS.has_environment("OA_TEST_NODE"):   # BorgNet test: any test script as a child of the mission (tests/_borgnet_*.gd)
+		add_child.call_deferred(load(OS.get_environment("OA_TEST_NODE")).new())
 	if OS.has_environment("OA_AIR_LOG"):   # diagnostyka Etapu 159: zapis orientacji samolotu co klatkę
 		add_child.call_deferred(load("res://tests/_air_log.gd").new())
 	if OS.has_environment("OA_REPLAY"):   # diagnostyka Etapu 214: odcinek lotu z zapisu oryginału
