@@ -1895,10 +1895,9 @@ void OaAircraft::tick(double dt) {
     // portu (pseudowektor: det = −1) +0.06·m·fwd. Do Etapu 276 port liczył to tylko w powietrzu, bez warunku steru
     // i z dodatkowym 0.02·m·up (bez źródła w kodzie).
     if (shot_down_ && elevator_ == 0.0) torque += fwd * (0.06 * m);
-    if (vf < 2.0 && !heli_) {
-        const double k = 0.01 * (2.0 - std::max(vf, 0.0));
-        torque += (fwd * k + up * (0.1 * k)).cross(g);
-    }
+    // BorgNet: k is kept for the lift below (AirCraft.type 0x10004410…0x10004431: 0.01·(2 − max(v_przód, 0)), 0 if < 0)
+    const double k_low = (vf < 2.0 && !heli_) ? 0.01 * (2.0 - std::max(vf, 0.0)) : 0.0;
+    if (k_low > 0.0) torque += (fwd * k_low + up * (0.1 * k_low)).cross(g);
     // silnik
     throttle_ = std::clamp(throttle_ + throttle_in_, 0.0, 1.0);
     // paliwo (AirCraft.type 0x10003bf5…0x10003d1d, ta sama funkcja kroku co rozruch) [kod, Etap 46]:
@@ -1995,7 +1994,16 @@ void OaAircraft::tick(double dt) {
     } else {
         // nośna
         const double lift = std::min(0.7 * std::max(vf, 0.0) * m, 0.2 * m);
-        if (lift > 0.05 * m) force += up * lift;
+        // BorgNet: the lift acts at R·(0, 0, k), the same point ahead of the centre of mass as the weight below 2 units/s
+        // (AirCraft.type 0x100044cd…0x100045bc: the arm (0, 0, [esp+0x5c] = k) is built before [esp+0x5c] becomes the
+        // lift, then ApplyForce(up·lift, R·arm)). Its nose-up moment takes back lift/weight = 0.2/0.5456 of the weight's
+        // nose-down one. Measured in the original (100 Hz memory log of a glide to the floor): the pitch moment is
+        // 0.57-0.68 of the weight's alone between 1.9 and 0.9 units/s; without the lift's the port's nose dropped about
+        // 1.6 times as fast (12.9° against 8.4° four seconds into the glide).
+        if (lift > 0.05 * m) {
+            force += up * lift;
+            torque += (fwd * k_low).cross(up * lift);
+        }
         // ciąg
         // ciąg 0x100045d1…: +0x568 · rpm · typ+0x78 · masa · 2 [kod]
         force += fwd * (shot_down_ ? 0.5 * speed * m : 2.0 * thrust_k_ * rpm_ * speed * m);
