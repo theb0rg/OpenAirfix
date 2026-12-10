@@ -2094,8 +2094,14 @@ void OaAircraft::tick(double dt) {
     // (NfActor::DetectCollisions 0x10026640) i liczy odcinek „przez ścianę” (0x1001bfd3) tylko gdy licznik > 20
     // (0x1001bf0f), potem licznik := 0 (0x1001bf2d); pojazdy naziemne i pływające — w każdym kroku (+0xec/+0xf0) [kod].
     // Przy 3.2 j./s wykrywanie co 3 kroki (36 ms), przy 1 j./s co 21 kroków.
+    // BorgNet: the speed is the one after this step's Physics, damping included, not the one from the start of the
+    // step. The counter is updated after Physics (vtable +0xb4, 0x1001bb49), and GetSpeed (vtable +0x54, 0x100204a0)
+    // first calls CalcAuxiliary (0x1007c044) on the body (+0x238) and then returns +0x2f4: the velocity from the
+    // momentum as it is now. Measured in the original (Hurricane, 100 Hz memory log): after a wall hit the counter
+    // went 5, 12, 15, 17 (the port with the start-of-step speed: 5, 13, 16, 19), so the port's next detection came
+    // one step early, missed the wall and the plane flipped over its nose instead of being stopped by it.
     if (detect_counter_ != 0) {
-        const long k = long(v0.length_squared());   // _ftol (0x1007ba46): obcięcie
+        const long k = long(momentum_.length_squared() / (body_mass() * body_mass()));   // _ftol (0x1007ba46): obcięcie
         detect_counter_ += uint32_t(k > 1 ? k : 1);
     } else {
         detect_counter_ = 1;
