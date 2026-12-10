@@ -1,4 +1,5 @@
-# BorgNet: what a held turn key does at cruise — straight 3 s, aileron A for 3 s, straight 3 s, full throttle,
+# BorgNet: what a held turn key does at cruise — straight 3 s, aileron A for 3 s (or OA_TURN_ELEV: elevator 3-4 s),
+# straight after, full throttle,
 # empty world. Prints every 0.25 s: time, height, climb rate, bank, nose, heading. OA_TURN_AIL=-1 (key), OA_TURN_V=3.
 #   godot --headless --path godot -s res://tests/_borgnet_turn.gd
 extends SceneTree
@@ -25,6 +26,9 @@ func _init() -> void:
 	for i in 37:
 		var t := i * 0.25
 		ac.aileron = ail if t >= 3.0 and t < 6.0 else 0.0
+		if OS.has_environment("OA_TURN_ELEV"):   # pull/push instead: elevator from 3 s to 4 s (port sign: + = nose up)
+			ac.aileron = 0.0
+			ac.elevator = float(OS.get_environment("OA_TURN_ELEV")) if t >= 3.0 and t < 4.0 else 0.0
 		if i > 0:
 			for k in 15:
 				if OS.has_environment("OA_TURN_LEVEL"):   # cancel the nose-up of a bank (|bank|·0.014 against 0.008 per elevator unit)

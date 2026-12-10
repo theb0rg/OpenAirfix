@@ -75,6 +75,7 @@ var spawn_requested := false
 var spawned_fired := false
 var mission_log: Array[String] = []
 var gctl: Array = []   # diagnostyka Etapu 156 (OA_GCTL)
+const KEY_FIELD := 32.0 * 0.043   # BorgNet: a key's value in the control field (_player_input)
 
 # ------------------------------------------------------------------ start
 
@@ -4134,6 +4135,13 @@ func _player_input(delta: float) -> void:
 		var jt := Controls.joy_throttle()      # zdarzenie 0x63: gaz bezwzględny (Etap 88) [kod]
 		if jt >= 0.0:
 			ac.throttle = jt
+		# BorgNet: a pitch or bank key, and a full stick, give the original's ±32·0.043 = ±1.376 (Dogfighter.exe
+		# 0x413888…: events 0x5f / 0x65 with ±0x20; AfEngine 0x1001e4c3…0x1001e50e: +0x448 / +0x44c = v·0.043) — what
+		# the AI has always had. The port gave ±1: 27% less pitch and roll than the original, and than the bots.
+		# Not for the helicopters (Extended's own handling, tuned at ±1).
+		if not ac.heli:
+			ail *= KEY_FIELD
+			elev *= KEY_FIELD
 		fire = Controls.held("+primattack") or (Controls.mouse_flight and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 		fire2 = Controls.held("+secattack") or (Controls.mouse_flight and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	var gseg: Array = []

@@ -14,7 +14,7 @@ const KP := 3.0         # elevator per radian of nose error
 const KD := 0.6         # elevator per radian/s of nose rate
 const ON_BANK := 0.09   # |bank| (sine) where the hold starts (~5°)
 const OFF_BANK := 0.03  # and where it lets go, once the nose is back
-const LIMIT := 1.0      # elevator the hold may use (keys give ±1)
+const LIMIT := 1.376    # elevator the hold may use (a key gives ±1.376, as in the original)
 
 # per plane: {"ref": nose pitch to hold, "prev": last pitch}
 static var _state := {}
