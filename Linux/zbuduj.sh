@@ -10,7 +10,7 @@ L="$(cd "$(dirname "$0")" && pwd)"
 P="$(cd "$L/.." && pwd)"
 B="${OA_BUILD_DIR:-$L/.budowa}"     # pliki pośrednie (nie do Git — .gitignore); OA_BUILD_DIR — inny katalog
 T="$B/narzedzia"
-GODOT_BIN="${GODOT_BIN:-$P/../SpaceGame-Godot/Godot_v4.7.2-stable_linux.x86_64}"
+GODOT_BIN="${GODOT_BIN:-$P/../SpaceGame-Godot/Godot_v4.8-stable_linux.x86_64}"
 SDL_VER=3.4.20
 export TMPDIR="${TMPDIR:-/tmp}"
 export PATH="$T/cmake-3.31.6-linux-x86_64/bin:$T:$PATH"
@@ -77,6 +77,7 @@ etap_appdir() {
   # dane wyprowadzone z kodu gry (paski statystyk samolotów) i lokalne ilustracje launchera — tylko w obrazie lokalnym
   [ -f "$P/work/research/aircraft_types.json" ] && cp "$P/work/research/aircraft_types.json" "$S/szablon/work/research/"
   [ -d "$P/work/launcher_art" ] && cp -r "$P/work/launcher_art" "$S/szablon/work/"
+  [ -d "$P/godot/voice" ] && cp -r "$P/godot/voice" "$S/szablon/godot/"   # Etap 314: dubbing (lokalnie, poza Git)
   date -u +%Y%m%d%H%M%S > "$S/szablon/WERSJA"
   cp "$L/AppRun" "$A/AppRun"; chmod +x "$A/AppRun"
   cp "$L/openairfix.desktop" "$A/"

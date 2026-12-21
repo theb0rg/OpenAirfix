@@ -693,3 +693,121 @@ Ustalenia całego bloku E10 (nowy interfejs, 23 decyzje użytkownika, makieta): 
 - Powrót z misji kampanii trafiał już wcześniej do ekranu „Kampania” (Etap 300) — bez zmian.
 - Test: `OA_MENU_STATE=kamp:full`, `kamp:axis:full`, `kamp:full:p2` (wybrany odnośnik „farby”), zrzuty `work/pomiary/etap307/`.
 - Stara książka odprawy zostaje tylko w Classic i przy `OA_OLD_MENU`.
+
+## Etap 308 — przejście na Godot 4.8 (2026-12-16)
+- Silnik: Godot 4.8 stable (6b1d9928d, wydany 10.12.2026), plik `Godot_v4.8-stable_linux.x86_64` z oficjalnego wydania
+  na GitHubie (godotengine/godot, tag 4.8-stable), suma SHA-512 zgodna z `SHA512-SUMS.txt` wydania. 4.7.2 zostaje obok.
+- Zmienione ścieżki: `Linux/zbuduj.sh` (GODOT_BIN), `Linux/README.md`, `apps/launcher/launcher_core.cpp` (znana ścieżka),
+  `tools/oa_test_mcp/main.cpp` i `config.example.json`, `work/test_mcp/config.json`; kopie w `tools/e308pre/`.
+- GDExtension bez przebudowy: zbudowany na API 4.5 (`compatibility_minimum = "4.5"`), wczytywany przez 4.8.
+  `project.godot` obu gier bez zmian (import 4.8 niczego w nich nie przepisał).
+- Testy 4.8 (Rozszerzony): import bez błędów (też Classic); 11 zrzutów menu E10 vs 4.7.2 — śr. różnica ≤ 0.03/255
+  (antyaliasing pisma), logi identyczne; opcje 18/18, piloci 24/24, dron 11/11, śmigłowce 22/22, odrzutowce 8/8
+  (błąd „material is null” w teście odrzutowca jest też w 4.7.2 — atrapa renderera w trybie headless); regresja
+  AlliedMission1 / AxisMission2 / AxisMission5 / AlliedMission3 = 44.82 / 96.55 / 106.68 / 467.03 (jak baza);
+  pojedynek Basen 4 boty 90 s, ziarno 3 — log identyczny z 4.7.2 (poza czasem wczytywania); Classic AlliedMission1 44.82.
+- Na PC (RTX 5090, prawdziwe okno): AlliedMission1 i pojedynek Basen bez błędów, zrzuty `work/pomiary/etap308/pc48_*.png`.
+- AppImage przebudowany z 4.8; test z obrazu: kopia projektu do katalogu danych, AlliedMission1 sukces 44.82.
+
+## Etap 309 — wybór maszyny w pojedynku w stylu E10 (2026-12-16)
+- Okno „Ustawienia gracza” z oryginału (gui_player_settings.gd) w Rozszerzonym zastąpione oknem `OaPlaneSelectExt`
+  (`scripts/plane_select_ext.gd`, dziedziczy po Hangarze): lista maszyn dozwolonych w pojedynku, obracany podgląd 3D
+  z naklejkami z Warsztatu, paski osiągów, kamuflaże, „Leć!” i „Wyjście do menu”; ↑↓ maszyna, ←→ kamuflaż, Enter — leć.
+  Ten sam interfejs dla `dogfight.gd` (setup / open / loading / play / exit_to_menu).
+- Okno pokazuje się przy starcie pojedynku bez wcześniejszego wyboru (np. uruchomienie z argumentów) oraz po
+  zestrzeleniu, gdy gracz naciśnie broń dodatkową („zmień model”). Wcześniej przy starcie z nowego menu
+  (`--no-player-settings`) zmiana maszyny po zestrzeleniu nie działała (okna nie było) — teraz działa.
+- Kursor przy otwartym oknie zawsze widoczny (mission_game._mouse_capture_wanted).
+- Stare okno: Classic oraz `OA_OLD_MENU`.
+- Testy: `tests/plane_select_e10_test.gd` 9/9; pojedynek Basen bez flagi — log identyczny jak przed zmianą; z
+  `--no-player-settings` okno od razu zamknięte (stan 2); regresja misji bez zmian; zrzut z PC
+  `work/pomiary/etap309/pse_basen.png`. Test OA_PSE_SHOT=plik.png — zrzut okna po 2 s.
+
+## Etap 310 — woda basenów i menu pauzy w stylu E10 (2026-12-17)
+- Woda basenów Rozszerzonego (kryty basen i basen tropikalny): zamiast płaskiej, półprzezroczystej tekstury `woda.png`
+  z jasną siatką refleksów (wyglądała jak tafla lodu) — shader `shaders/ext_woda.gdshader`: falowanie (kilka fal
+  kierunkowych), przejrzystość z góry (widać dno), lustro pod kątem (Fresnel) z odbiciem stropu i świetlików, błyski.
+  Na kaflach niecki i brodzika pod lustrem wody drugi przebieg `shaders/ext_kaustyki.gdshader` — ruchome kaustyki
+  (granice komórek Woronoja), słabnące z głębokością. Podpięcie: `OaCompositeWorld._ext_water_fx` po nazwach siatek
+  z `tools/modele/basen*.py` (`*water`, `basin_*`, `kids_*`). Kolizja i woda w grze (powierzchnia 15) bez zmian.
+  Stara woda: `OA_OLD_WATER=1`. Zrzuty z PC: `work/pomiary/etap309/woda_trop_b.png`, `woda_kryty.png`.
+- Menu pauzy (Esc) w Rozszerzonym: `OaPauseExt` (`scripts/pause_ext.gd`) zamiast okna „Airfix Dogfighter”
+  (mission_game.PauseWindow — Classic i `OA_OLD_MENU`): Wznów grę, Opcje, Restartuj misję (bez pojedynku), Wyjście
+  do menu głównego; ↑↓ / Enter / Esc (wznowienie), mysz, skróty R / Q. „Opcje” — ekran Ustawień Rozszerzonego nad grą
+  (bez języka, pilota i katalogu gry; przycisk „Wróć”). Test: `tests/pause_e10_test.gd` 8/8; `OA_PAUSE_SHOT=plik.png`
+  (`…:opcje`) — zrzut menu po 3 s. Zrzuty: `work/pomiary/etap309/pauza.png`, `pauza_opcje.png`.
+- Testy: opcje 18/18, piloci 24/24, wybór maszyny 9/9, regresja misji bez zmian, pojedynek Basen — przebieg jak wcześniej.
+
+## Etap 311 — nowe modele Astry (Hoverfly, Kolibri, F-16), płomień dopalacza, podsumowanie misji E10 (2026-12-17)
+- Decyzja użytkownika: modele od Astry z `Referencje/` (Hoverfly_V2, Kolibri, F16C_4040) zastępują poprzednie. Katalog
+  `Referencje/` (pliki .blend, rendery, plansze) zostaje lokalnie (`.gitignore`); do gry trafiają tylko GLB.
+- Śmigłowce: GLB z `Referencje/*/OpenAirfix/` (skala i węzły gry od Astry) + `tools/modele/heli_astra.py` (bpy):
+  figurka „pilot” z poprzedniego modelu w fotelu (nowe miały pusty fotel; kontrakt węzłów jak w modelach gry) oraz
+  w Hoverfly zamiana stron punktów naklejek ogona (stickertail_1 rzutuje na lewą burtę, _2 na prawą — konwencja
+  projektora naklejek; bez tego naklejka ogona miała 0 trójkątów). Kamuflaże (`tools/modele/kamuflaze_v2.py`): wzór
+  kolorów poprzednich kamuflaży bez linii paneli × faktura nowych tekstur 512×512.
+- F-16C „Jastrząb 4040”: `tools/modele/f16_astra.py` (bpy) — obrót (nos +Z gry), skala do długości poprzedniego
+  AcF16 (0.04331 j./m), środek jak poprzedni kadłub, owiewka jako węzeł „canopyout”, węzły gry z poprzedniego modelu
+  (broń, smugi, special0, znacznik fotela „pilot”), naklejki rzutowane na nową powierzchnię. Model ma kolory
+  wierzchołków zamiast tekstur, więc kamuflaże F-16 to mnożnik koloru materiału (`kolory.json` w katalogu kamuflażu,
+  `OaSkins._apply_color_skin`): Aggressor (niebieskawy), Pustynny. Dawne Aggressor / PolishAF (tekstury starego UV)
+  w `tools/e311pre/AcF16_kamuflaze_wylaczone` — nowy model domyślnie ma polskie oznaczenia.
+- Rozgrywka bez zmian: bryła zderzeń pojazdu i promień trafień maszyn Rozszerzonej z poprzednich, prostych modeli
+  (`assets/rozszerzenie/modele/kolizja/<typ>.glb`, katalog z `.gdignore`, `OaExtAircraft.collision_proxy`); nowe modele
+  mają 60–140 tys. trójkątów. Pojedynek Basen 4 boty / 90 s / ziarno 3 — log identyczny jak przed podmianą.
+- Płomień i smuga z dyszy F-16 (`scripts/jet_flame.gd`, `shaders/ext_dysza.gdshader`; rejestr `"jet": true`): stożek
+  addytywny (rdzeń, pomarańcz, „diamenty”, migotanie) o długości i jasności z obrotów silnika (`get_rpm`), smuga dymu
+  z cząstek CPU przy mocy > 30 %; wyłączone przy zgaszonym silniku i po zniknięciu maszyny. Test wyglądu:
+  `OA_FLAME_TEST=1` (stała moc), `OA_FLAME_LOG=1`. `OA_CAM_ACTOR=gracz` — kamera testowa na maszynę gracza.
+- Podsumowanie misji w stylu E10 (`scripts/end_ext.gd`, `OaEndExt`) zamiast okna ImMissionEnd (Classic i `OA_OLD_MENU`
+  bez zmian): punktacja wierszami (ikony z gry, liczba × punkty, odliczanie), osiągnięcia, wynik misji i całkowity,
+  „Kontynuacja kampanii” / „Powtórka misji” i „Wyjście do głównego menu” (`_end_choice`), klawisze jak dotąd.
+  Test `tests/end_e10_test.gd` 6/6; `OA_END_SHOT=plik.png` — zrzut po 4 s.
+- Testy: heli_e8 22/22, jet_e8 9/9, dron 11/11, wybór maszyny 9/9, pauza 8/8, podsumowanie 6/6, regresja misji bez
+  zmian. Zrzuty z PC: `work/pomiary/etap311/` (hangar, widoki, gra_f16, gra_kolibri, koniec_misji, płomień).
+
+## Etap 312 — joystick śmigłowców, kolizje, płynny obraz, ekran ładowania E10, płomień F-16 (2026-12-17)
+- Joystick w śmigłowcach (tryb „jak dron”): oś 2 joysticka PXN-2113 Pro to przepustnica bezwzględna (w spoczynku +1,
+  pomiar `work/pomiary/etap312/joy.txt`), a sterowanie dronem brało ją za obrót — śmigłowiec sam się kręcił. Teraz
+  (`scripts/controls.gd`): przepustnica = ta sama oś co gaz samolotu (środek — zawis), działa dopiero po ruszeniu
+  (> 10/255 od położenia startowego); obrót z osi ustawionej w Ustawieniach (Śmigłowce → „Joystick: oś obrotu”,
+  „Joystick: odwróć obrót”, cfg `os_obrotu` / `odwroc_obrot`) albo wykrytej — pierwsza centrowana oś 2–7 poza drążkiem
+  i gazem wychylona > 0.35 — oraz z grzybka (lewo / prawo).
+- Kolizje: śmigłowiec wykrywa zderzenia z otoczeniem w każdym kroku fizyki (`oa_aircraft.cpp`, `detect_tick_`);
+  wcześniej co ~20 kroków przy wolnym locie, więc wolno lecący śmigłowiec wchodził w ścianę / pod teksturę
+  i ginął „przez ścianę”. Samoloty bez zmian (regresja misji 44.82 / 96.55 / 106.68 — jak baza).
+- Płynny obraz: fizyka 60 Hz, ekran ~144 Hz — model maszyny i kamera były przesuwane skokowo. Interpolacja wizualna
+  (`mission_game.gd`: `VisRecorder`, `_vis_interpolate`, `_vis_xf`): model rysowany między dwoma ostatnimi stanami
+  fizyki (`Engine.get_physics_interpolation_fraction`), teleport > 1 j. bez smużenia; logika gry bez zmian. Wyłączenie:
+  `OA_NO_VIS_INTERP=1`; diagnostyka `OA_FPS_LOG=1`. Ukryte okno wyboru maszyny (podgląd 3D) nie renderuje się
+  w tle (`hangar_ext.gd`: SubViewport `UPDATE_DISABLED`, gdy niewidoczne).
+- Ekran ładowania E10 (`scripts/loading_ext.gd`, `OaLoadingExt`; Classic i `OA_OLD_MENU` bez zmian): tło menu,
+  „WCZYTYWANIE”, nazwa poziomu / misji (meta `oa_loading_title`: pojedynek, kampania „Alianci/Oś · nazwa”, generator,
+  start misji bez menu), zdjęcie i porada wycięte z losowanego obrazu ładowania gry `load<N>` (kafle 640×480, tekst
+  porady w obrazie, w języku gry) w ramkach oraz pasek postępu z procentami. Bez bocznych pasów OaSideFill.
+- Płomień F-16: błąd — `CPUParticles3D` nie ma `amount_ratio` (563 błędy skryptu w locie, płomień nie skalował się);
+  gęstość smugi teraz przez `color.a`. Shader `ext_dysza` z mieszaniem przezroczystym zamiast dodawania (na jasnym tle
+  płomień był biały i niewidoczny), dłuższy (0.34), szerszy (r = 0.36 × wylot), żar wylotu (billboard), płomień od
+  rozruchu silnika, smuga zaczyna się za płomieniem. Zrzuty: `work/pomiary/etap312/f16_*.png`.
+- Testy: menu 18/18, piloci 24/24, dron, heli_e8, jet_e8, wybór maszyny, pauza, podsumowanie, controls_e4 — 0 błędów;
+  regresja misji bez zmian.
+
+## Etap 313 — nowy HUD w locie (2026-12-17)
+- Projekt i prototyp od użytkownika w `Referencje/HUD/` (podgląd HTML, rendery, `Godot/hud_ext.gd`, `Godot/hud.patch`);
+  katalog zostaje lokalnie. Wdrożenie: `godot/scripts/hud_ext.gd` + łatka w trzech miejscach `OaMissionGame.HudDraw`
+  (`mission_game.gd`; kopia przed zmianą `tools/e313pre/`). Stary HUD: `OA_CLASSIC_HUD=1`. Classic bez zmian.
+- Elementy: tabliczka trybu i nazwy mapy / misji ze znakiem frakcji (gwiazda — alianci, krzyż belkowy — Oś;
+  Hoverfly i F-16 alianci, Kolibri Oś — tylko grafika), kompas kursu, wynik pojedynku i zegar (odliczanie przy limicie
+  czasu), prędkościomierz z łukiem gazu, kadłub i paliwo z ostrzeżeniami, amunicja / technika, do 3 aktywnych
+  komunikatów, obracany radar (zasięg 24 j. jak oryginał), nowe celowniki i celownik bombowy (Bomb / ABomb —
+  przewidywany punkt upadku z `trace_projectile`, strzałka poza polem celowania).
+- Sprawdzone w Godocie 4.8 na PC: pojedynek F-16 (PL), Kolibri (EN), AlliedMission1 z bombami — 0 błędów skryptu;
+  zrzuty `work/pomiary/etap313/`. Regresja misji 44.82 / 96.55 / 106.68 bez zmian; pauza, podsumowanie, heli_e8,
+  jet_e8 — 0 błędów.
+
+## Etap 315 — logo oryginalnej gry w menu głównym (2026-12-17)
+- Decyzja użytkownika: zamiast zastępczych skrzydełek z kokardą (pkt 3 ustaleń E10) logo oryginalnej gry — w nagłówku
+  (same skrzydła z kokardą Airfix nad napisem „OpenAirfix”) i pośrodku dolnego paska (pełne logo z napisem DOGFIGHTER).
+- `menu_ext.gd`: `OaMenuExt.game_logo()` składa górny pas menu z `Graphics/Frontend/MainMenu/mainmenu1…3.gti`
+  instalacji gracza, wycina logo (96, 8, 452×112) i usuwa żółtą tapetę jak launcher (`extract_game_logo`). Logo
+  powstaje w locie i nie trafia do repozytorium; bez gry — dawne skrzydełka.

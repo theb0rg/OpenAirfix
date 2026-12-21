@@ -19,6 +19,7 @@ godot/override.cfg
 Linux/.budowa/
 Linux/*.AppImage
 Linux/OpenAirfix-dane/
+**/OpenAirfix-dane/
 
 # Etap 297 (publikacja na GitHubie): dodatkowe wykluczenia
 _to_delete/
@@ -36,3 +37,10 @@ __pycache__/
 *.pyc
 # pliki tymczasowe testów
 godot/tests/_e29*
+
+# materiały referencyjne użytkownika (licencje nieustalone) — tylko lokalnie (Etap 310)
+Referencje/
+
+# kopie zapasowe narzędzia patch
+*.orig
+*.rej

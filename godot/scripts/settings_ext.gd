@@ -21,6 +21,7 @@ var _zones: Array = []
 var _hz := -1
 var _msg := ""
 var _msg_t := 0.0
+var back_label := ""          # Etap 310: napis przycisku powrotu (w grze — „Wróć”)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -125,7 +126,9 @@ func _rows() -> Array:
 			return [
 				["hdrone", L("Sterowanie śmigłowca", "Helicopter controls"), L("jak dron", "like a drone") if Controls.heli_drone else L("jak samolot (Etap 289)", "like an aircraft (stage 289)"), "cyc"],
 				["hmode", L("Układ gałek pada", "Gamepad stick layout"), (L("tryb 2 — lewa: wznoszenie i obrót", "mode 2 — left: climb and yaw") if m2 else L("tryb 1 — lewa: przód i obrót", "mode 1 — left: forward and yaw")), "cyc"],
-				["i1", L("Wznoszenie / opadanie", "Climb / descend"), L("W / S · pad: ", "W / S · pad: ") + (L("lewa gałka ↑↓", "left stick ↑↓") if m2 else L("prawa gałka ↑↓", "right stick ↑↓")) + L(" · joystick: przepustnica", " · joystick: throttle"), "info"],
+				["ayaw", L("Joystick: oś obrotu", "Joystick: yaw axis"), (L("wykryta (skręć drążek)", "detected (twist the stick)") + (" — " + L("oś %d", "axis %d") % Controls._yaw_learned if Controls._yaw_learned >= 0 else "")) if Controls.axis_yaw < 0 else L("oś %d", "axis %d") % Controls.axis_yaw, "cyc"],
+				["iyaw", L("Joystick: odwróć obrót", "Joystick: invert yaw"), _yn(Controls.inv_yaw), "cyc"],
+				["i1", L("Wznoszenie / opadanie", "Climb / descend"), L("W / S · pad: ", "W / S · pad: ") + (L("lewa gałka ↑↓", "left stick ↑↓") if m2 else L("prawa gałka ↑↓", "right stick ↑↓")) + L(" · joystick: przepustnica (środek — zawis)", " · joystick: throttle (centre — hover)"), "info"],
 				["i2", L("Obrót (odchylenie)", "Yaw"), L("A / D · pad: lewa gałka ←→ · joystick: skręt drążka", "A / D · pad: left stick ←→ · joystick: stick twist"), "info"],
 				["i3", L("Lot w przód / w tył", "Forward / back"), L("↑ / ↓ (klawisze nosa) · pad: ", "↑ / ↓ (pitch keys) · pad: ") + (L("prawa gałka ↑↓", "right stick ↑↓") if m2 else L("lewa gałka ↑↓", "left stick ↑↓")) + L(" · joystick: drążek ↑↓", " · joystick: stick ↑↓"), "info"],
 				["i4", L("Lot w bok", "Sideways"), L("← / → (klawisze zwrotu) · pad: prawa gałka ←→ · joystick: drążek ←→", "← / → (bank keys) · pad: right stick ←→ · joystick: stick ←→"), "info"],
@@ -191,12 +194,14 @@ func _step(k: String, d: int) -> void:
 		"minv": Controls.mouse_invert = not Controls.mouse_invert
 		"hdrone": Controls.heli_drone = not Controls.heli_drone
 		"hmode": Controls.drone_mode2 = not Controls.drone_mode2
+		"ayaw": Controls.axis_yaw = cyc.call([-1, 0, 1, 2, 3, 4, 5, 6, 7], Controls.axis_yaw)
+		"iyaw": Controls.inv_yaw = not Controls.inv_yaw
 		_:
 			return
 	if k in ["mode", "res", "vsync", "fps", "msaa", "r3d", "aniso", "scale", "hud", "pixl", "silh", "glow", "dens"]:
 		OaDisplay.save_settings()
 		OaDisplay.apply(get_tree())
-	elif k in ["profile", "dead", "aroll", "apitch", "athr", "iroll", "ipitch", "mouse", "msens", "minv", "hdrone", "hmode"]:
+	elif k in ["profile", "dead", "aroll", "apitch", "athr", "iroll", "ipitch", "mouse", "msens", "minv", "hdrone", "hmode", "ayaw", "iyaw"]:
 		Controls.save()
 
 func _near(list: Array, v: float):
@@ -237,7 +242,7 @@ func _draw() -> void:
 	_vgrad(_rect_pts(br), Color("6a7650") if _hot("back") else Color("2b3122"), Color("2b3122"))
 	draw_rect(br, Color("e3c97e") if _hot("back") else Color("6f7852"), false, maxf(1.0, 2 * _s))
 	_draw_icon("back", br.position + Vector2(36, 26) * _s, fs(22), Color("ece0bb"), false, 2.6)
-	_text(f_osw, br.position + Vector2(62, 34) * _s, L("Menu główne", "Main menu"), fs(22), Color("ece0bb"))
+	_text(f_osw, br.position + Vector2(62, 34) * _s, back_label if back_label != "" else L("Menu główne", "Main menu"), fs(22), Color("ece0bb"))
 	_draw_icon("gear", P(326, 52), fs(58), Color("ece0bb"), false, 1.5)
 	_italic(f_osw_b, P(372, 66), L("Ustawienia", "Settings"), fs(52), Color("f3e6bd"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs(4), Color("1b1f12"))
 	_text(f_bar, P(680, 64), L("Zmiany zapisują się od razu", "Changes are saved immediately"), fs(18), Color("d2c8a6"))
@@ -323,7 +328,7 @@ func _draw() -> void:
 	_metal(kr0, Color("1f2416"), 0)
 	draw_line(Vector2(0, kr0.position.y), Vector2(size.x, kr0.position.y), Color("1f2416"), maxf(1.0, 3 * _s))
 	var x := 40.0
-	for k in [["Tab", L("zakładka", "tab")], ["← →", L("zmiana wartości", "change value")], ["Esc", L("powrót do menu", "back to menu")]]:
+	for k in [["Tab", L("zakładka", "tab")], ["← →", L("zmiana wartości", "change value")], ["Esc", (L("powrót do gry", "back to game") if back_label != "" else L("powrót do menu", "back to menu"))]]:
 		var kw := f_bar_b.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs(15)).x / _s + 18
 		var kr := R(x, 1028, kw, 30)
 		draw_rect(kr, Color("2b3122"))
