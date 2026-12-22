@@ -132,11 +132,39 @@ void OaAircraft::step(double delta) {
     const double step = 1.0 / tick_rate_;
     int n = 0;
     while (accum_ >= step && n < 8) {
+        vis_prev_ = get_global_transform();   // Etap 316: stan sprzed ostatniego kroku 12 ms (rysowanie)
         tick(step);
         accum_ -= step;
         ++n;
     }
     if (n == 8) accum_ = 0;
+    if (n > 0) { vis_cur_ = get_global_transform(); vis_ok_ = true; }
+}
+
+PackedInt32Array OaAircraft::tris_in_aabb(const PackedVector3Array& tris, const AABB& box) {
+    PackedInt32Array out;
+    const Vector3* v = tris.ptr();
+    const Vector3 lo = box.position, hi = box.position + box.size;
+    const int n = int(tris.size() / 3);
+    for (int i = 0; i < n; ++i) {
+        const Vector3 &a = v[i * 3], &b = v[i * 3 + 1], &c = v[i * 3 + 2];
+        bool ok = true;
+        for (int k = 0; k < 3 && ok; ++k)
+            ok = !((a[k] < lo[k] && b[k] < lo[k] && c[k] < lo[k]) || (a[k] > hi[k] && b[k] > hi[k] && c[k] > hi[k]));
+        if (ok) out.push_back(i);
+    }
+    return out;
+}
+
+// Etap 316 — położenie do rysowania. Krok pojazdu ma 12 ms, a _physics_process Godota 16.67 ms, więc na jedno
+// wywołanie przypada raz 1, raz 2 kroki: położenie węzła skacze naprzemiennie o 12 i 24 ms ruchu (drżenie obrazu).
+// Stan w chwili „teraz − 12 ms” leży między dwoma ostatnimi krokami w ułamku accum/krok i zmienia się równomiernie.
+// Przesunięcie węzła spoza kroku (odrodzenie, sieć, skrypt), pauza symulacji i skok > 1 j. → położenie węzła.
+Transform3D OaAircraft::get_visual_transform() const {
+    const Transform3D g = get_global_transform();
+    if (!vis_ok_ || !simulate_ || !(vis_cur_ == g)) return g;
+    if (vis_prev_.origin.distance_squared_to(g.origin) > 1.0) return g;
+    return vis_prev_.interpolate_with(g, std::clamp(accum_ * tick_rate_, 0.0, 1.0));
 }
 
 
@@ -2222,6 +2250,7 @@ void OaAircraft::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_ang_momentum"), &OaAircraft::get_ang_momentum);
     ClassDB::bind_method(D_METHOD("set_ang_momentum", "v"), &OaAircraft::set_ang_momentum);
     ClassDB::bind_method(D_METHOD("get_speed"), &OaAircraft::get_speed);
+    ClassDB::bind_method(D_METHOD("get_visual_transform"), &OaAircraft::get_visual_transform);
     ClassDB::bind_method(D_METHOD("get_forward_speed"), &OaAircraft::get_forward_speed);
     ClassDB::bind_method(D_METHOD("is_on_ground"), &OaAircraft::is_on_ground);
     ClassDB::bind_method(D_METHOD("is_resting"), &OaAircraft::is_resting);
@@ -2263,6 +2292,7 @@ void OaAircraft::_bind_methods() {
     ClassDB::bind_static_method("OaAircraft", D_METHOD("world_trace_portals", "from", "to", "room"), &OaAircraft::world_trace_portals);
     ClassDB::bind_static_method("OaAircraft", D_METHOD("trace_projectile", "from", "to", "room", "shooter"),
                                 &OaAircraft::trace_projectile);
+    ClassDB::bind_static_method("OaAircraft", D_METHOD("tris_in_aabb", "tris", "box"), &OaAircraft::tris_in_aabb);
     ClassDB::bind_static_method("OaAircraft", D_METHOD("trace_line_flags", "from", "to", "room", "self", "use_static",
                                 "use_dynamic", "follow_portals", "two_sided"), &OaAircraft::trace_line_flags);
     ClassDB::bind_static_method("OaAircraft", D_METHOD("vehicle_collide", "self", "pos", "basis", "offset", "half", "room",

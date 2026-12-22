@@ -93,7 +93,7 @@ static func apply(tree: SceneTree) -> void:
 	if _headless():
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
-	match mode:
+	match OS.get_environment("OA_TRYB") if OS.has_environment("OA_TRYB") else mode:   # OA_TRYB — test (okno | bez_ramki | pelny)
 		"pelny":
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 		"bez_ramki":

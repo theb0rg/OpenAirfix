@@ -111,7 +111,7 @@ static func apply_skin(model: Node, type: String, skin: String) -> String:
 # rozpakowane dane), bez powtórzeń, alfabetycznie [projekt własny: oryginał czyta jeden katalog gry].
 static func sticker_names(game_dir := "") -> Array:
 	var names := {}
-	var root := ProjectSettings.globalize_path("res://").path_join("../work/extracted/Resource/User/Save/Stickers").simplify_path()
+	var root := OaUi.work_path("extracted/Resource/User/Save/Stickers")
 	for dir in ["user://Stickers", game_dir.path_join("User/Save/Stickers") if game_dir != "" else "", root]:
 		if dir == "":
 			continue

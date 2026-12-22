@@ -925,7 +925,7 @@ func _update_tail(e: Dictionary, dt: float) -> bool:
 		ac = game.actors[e["uid"]]
 	var cur: Vector3 = e["prev"]
 	if ok:
-		cur = (own as Node3D).global_position
+		cur = game._vis_pos(own) if game != null and game.has_method("_vis_pos") else (own as Node3D).global_position   # Etap 316
 	elif not c["triggered"]:
 		cluster_free(c)
 		return false

@@ -34,6 +34,16 @@ var L := Vector3()                  # moment pędu (+0x2a0)
 var force := Vector3()
 var torque := Vector3()
 var acc := 0.0
+var vis_prev = null   # Etap 316: stan sprzed ostatniego kroku i po nim (rysowanie)
+var vis_cur = null
+
+# położenie do rysowania w chwili „teraz − krok” (patrz OaAircraft.get_visual_transform)
+func visual_xf() -> Transform3D:
+	var g := root.global_transform
+	if vis_prev == null or g != vis_cur or (vis_prev as Transform3D).origin.distance_squared_to(g.origin) > 1.0:
+		return g
+	return (vis_prev as Transform3D).interpolate_with(g, clampf(acc / STEP, 0.0, 1.0))
+
 var idle := 1999                   # licznik spoczynku +0x458 [ms, int64]; konstruktor AfVehicle 0x1001aa5b: 1999 ms
 var throttle := 0.0                 # +0x444
 var steer := 0.0                    # +0x44c
@@ -88,7 +98,9 @@ func update(delta: float) -> void:
 		if idle >= 2000:   # uśpiony w poprzednim kroku — dalsze kroki bez fizyki (0x1001bab4) [kod]
 			acc = 0.0
 			break
+		vis_prev = root.global_transform
 		_tick(STEP)
+		vis_cur = root.global_transform
 		_rest(int(round(STEP * 1000.0)))
 		acc -= STEP
 		n += 1

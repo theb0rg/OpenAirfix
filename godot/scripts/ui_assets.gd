@@ -771,8 +771,13 @@ class BitmapFont extends RefCounted:
 	# polskie litery na litery bez ogonków (dawne uproszczenie, usunięte).
 	const FOLD := {"ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z",
 		"Ą": "A", "Ć": "C", "Ę": "E", "Ł": "L", "Ń": "N", "Ó": "O", "Ś": "S", "Ź": "Z", "Ż": "Z"}
+	# Etap 316: znaki spoza czcionek gry (teksty portu) — dotąd rysowane jako „?”
+	const SUBST := {"…": "...", "—": "-", "–": "-", "„": "\"", "”": "\"", "×": "x", "→": "->"}
 	func codes(s: String) -> PackedByteArray:
 		var out := PackedByteArray()
+		for k in SUBST:
+			if s.contains(k):
+				s = s.replace(k, SUBST[k])
 		for ch in s:
 			# polska litera spoza tablicy języka (tylko teksty portu przy innym języku) — bez ogonka [projekt własny]
 			if FOLD.has(ch) and OaUi.language != "Polski":

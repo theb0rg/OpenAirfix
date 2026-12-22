@@ -28,3 +28,8 @@ anti_aliasing/quality/msaa_3d=1
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.42, 0.44, 0.47, 1)
+
+[physics]
+
+; Etap 316: własne wygładzanie między krokami fizyki (mission_game._vis_*) wymaga wyłączonej korekty drgań Godota
+common/physics_jitter_fix=0.0

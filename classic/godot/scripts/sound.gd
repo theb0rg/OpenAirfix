@@ -547,7 +547,7 @@ static func music_dirs() -> Array:
 	if OS.has_environment("OA_MUSIC"):
 		r.append(OS.get_environment("OA_MUSIC"))
 	r.append("user://music")
-	r.append(ProjectSettings.globalize_path("res://").path_join("../work/music"))
+	r.append(OaUi.work_path("music"))
 	if OaUi.game_dir != "":
 		r.append(OaUi.game_dir.path_join("Music"))
 		r.append(OaUi.game_dir.path_join("music"))

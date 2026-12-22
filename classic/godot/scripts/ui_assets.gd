@@ -67,6 +67,16 @@ static func release() -> void:
 	_fonts.clear()
 	_mg = null
 
+# Etap 316: katalog work projektu — Classic leży w classic/godot, więc work/ jest dwa poziomy wyżej (paski statystyk
+# samolotów, muzyka i zasoby zapasowe nie były znajdowane od wydzielenia Classic w Etapie 278)
+static func work_path(rel: String) -> String:
+	var root := ProjectSettings.globalize_path("res://")
+	for up in ["../work", "../../work"]:
+		var p := root.path_join(up).path_join(rel).simplify_path()
+		if DirAccess.dir_exists_absolute(p) or FileAccess.file_exists(p):
+			return p
+	return root.path_join("../../work").path_join(rel).simplify_path()
+
 static func read(path: String) -> PackedByteArray:
 	if mission == null:
 		setup(game_dir, language)
@@ -75,7 +85,7 @@ static func read(path: String) -> PackedByteArray:
 	if game_dir != "" and mission != null:
 		data = mission.read_game_file(p)
 	if data.is_empty():
-		var root := ProjectSettings.globalize_path("res://").path_join("../work/extracted").simplify_path()
+		var root := OaUi.work_path("extracted")
 		for d in [language, "English", "Resource"]:
 			var full := root.path_join(d).path_join(path.replace("\\", "/"))
 			var f := FileAccess.open(full, FileAccess.READ)
@@ -771,8 +781,13 @@ class BitmapFont extends RefCounted:
 	# polskie litery na litery bez ogonków (dawne uproszczenie, usunięte).
 	const FOLD := {"ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z",
 		"Ą": "A", "Ć": "C", "Ę": "E", "Ł": "L", "Ń": "N", "Ó": "O", "Ś": "S", "Ź": "Z", "Ż": "Z"}
+	# Etap 316: znaki spoza czcionek gry (teksty portu) — dotąd rysowane jako „?”
+	const SUBST := {"…": "...", "—": "-", "–": "-", "„": "\"", "”": "\"", "×": "x", "→": "->"}
 	func codes(s: String) -> PackedByteArray:
 		var out := PackedByteArray()
+		for k in SUBST:
+			if s.contains(k):
+				s = s.replace(k, SUBST[k])
 		for ch in s:
 			# polska litera spoza tablicy języka (tylko teksty portu przy innym języku) — bez ogonka [projekt własny]
 			if FOLD.has(ch) and OaUi.language != "Polski":

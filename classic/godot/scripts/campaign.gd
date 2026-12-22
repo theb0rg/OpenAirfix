@@ -170,7 +170,7 @@ func briefing(sd: String, n: int) -> Dictionary:
 	if game_dir != "":
 		data = mission.read_game_file(rel)
 	if data.is_empty():
-		var root := ProjectSettings.globalize_path("res://").path_join("../work/extracted").simplify_path()
+		var root := OaUi.work_path("extracted")
 		for d in [root.path_join(language), root.path_join("English"), root.path_join("Resource")]:
 			var f := FileAccess.open(d.path_join(rel), FileAccess.READ)
 			if f:

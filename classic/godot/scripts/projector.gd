@@ -120,8 +120,8 @@ static func paint(tris: PackedVector3Array, surface: PackedInt32Array, portal: P
 	# wstępne odrzucenie prostopadłościanem otaczającym bryłę rzutu (u, v ∈ [0, 1], w ∈ [−1, 1])
 	var ext: Vector3 = (axes[0] as Vector3).abs() * sx + (axes[1] as Vector3).abs() * sy + (axes[2] as Vector3).abs() * depth
 	var bb := AABB(origin - ext, 2.0 * ext)
-	var nt := tris.size() / 3
-	for i in nt:
+	# Etap 316: wstępny wybór trójkątów w C++ (ta sama bryła i margines co niżej) — cień co klatkę bez pętli po pokoju
+	for i in OaAircraft.tris_in_aabb(tris, bb.grow(1e-3)):
 		if i < portal.size() and portal[i] >= 0:
 			continue
 		var m := surface[i] if i < surface.size() else 0

@@ -106,6 +106,7 @@ public:
     void add_fuel(double v) { fuel_ = std::min(fuel_ + v, fuel_max_); }
     void set_collisions(bool v) { collisions_ = v; }
     bool get_collisions() const { return collisions_; }
+    godot::Transform3D get_visual_transform() const;   // Etap 316: położenie do rysowania (między krokami 12 ms)
     void step(double delta);  // jak _physics_process (testy, sterowanie z zewnątrz)
     void set_collision_mask(int m) { collision_mask_ = m; }
     int get_collision_mask() const { return collision_mask_; }
@@ -175,6 +176,8 @@ public:
     // Etap 58: odcinek pocisku — świat, obiekty i bryły aktorów (NfProjectile::DetectCollisions 0x10035ef0)
     static godot::Dictionary trace_projectile(const godot::Vector3& from, const godot::Vector3& to, int room,
                                               godot::Node3D* shooter);
+    // Etap 316: indeksy trójkątów (3 wierzchołki), których pudełko przecina box — wstępny wybór dla rzutnika cieni
+    static godot::PackedInt32Array tris_in_aabb(const godot::PackedVector3Array& tris, const godot::AABB& box);
     static godot::Dictionary trace_line_flags(const godot::Vector3& from, const godot::Vector3& to, int room,
                                               godot::Node3D* self, bool use_static, bool use_dynamic,
                                               bool follow_portals, bool two_sided);
@@ -230,6 +233,8 @@ private:
     // stan bryły
     godot::Vector3 momentum_, ang_momentum_, force_, torque_;
     double accum_ = 0;
+    godot::Transform3D vis_prev_, vis_cur_;   // Etap 316
+    bool vis_ok_ = false;
 
     // stan samolotu
     double throttle_in_ = 0, throttle_ = 0, elevator_ = 0, aileron_ = 0, rpm_ = 0;

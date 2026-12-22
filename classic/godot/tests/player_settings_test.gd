@@ -41,7 +41,7 @@ func _init() -> void:
 	for k in 3:
 		Controls.set_var("playersticker%d" % (k + 1), "")
 	var g := FakeGame.new()
-	var root_dir := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	var root_dir := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()   # Classic: classic/godot
 	var tj = JSON.parse_string(FileAccess.get_file_as_string(root_dir.path_join("work/texts/loc_Polski.json")))
 	if tj is Dictionary:
 		g.texts = tj.get("text", {})

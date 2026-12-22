@@ -303,7 +303,7 @@ func _pl_test() -> void:
 
 func _load_texts() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
-	for p in ["res://converted/texts/loc_%s.json" % language, root.path_join("work/texts/loc_%s.json" % language)]:
+	for p in ["res://converted/texts/loc_%s.json" % language, OaUi.work_path("texts/loc_%s.json" % language)]:
 		var path: String = ProjectSettings.globalize_path(p) if p.begins_with("res://") else p
 		if FileAccess.file_exists(path):
 			var t = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -925,9 +925,10 @@ func _draw_options() -> void:
 			"pliki trackNN w Music/ gry albo user://music"],
 	]
 	var yy := o.y + 30
-	for l in lines:
-		f.draw_line(self, Vector2(o.x + 14, yy), l, Vector2(1, 0), Color(0.95, 0.9, 0.8))
-		yy += 22
+	for l in lines:   # Etap 316: długie wiersze zawijane w ramce okna (432 px), wcześniej wychodziły poza nią
+		for part in f.wrap_text(l, 432.0):
+			f.draw_line(self, Vector2(o.x + 14, yy), part, Vector2(1, 0), Color(0.95, 0.9, 0.8))
+			yy += 20
 	opt_buttons.clear()
 	var b := [["dir", "Katalog gry"], ["lang", "Język"], ["video", "Obraz…"], ["mouse", "Mysz w locie"],
 		["sfx", "Głośność efektów"], ["mus", "Głośność muzyki"], ["close", T(13, "Ok")]]
@@ -1367,6 +1368,11 @@ func _open_dogfight() -> void:
 	_df_discover()
 
 func _draw_dogfight() -> void:
+	if df_levels.is_empty():   # Etap 316: okno otwarte bez _open_dogfight (np. --screen=dogfight)
+		df_levels.assign(OaHouseLevel.all_levels())
+		if df_levels.is_empty():
+			return
+		df["level"] = clampi(int(df["level"]), 0, df_levels.size() - 1)
 	var o := Vector2(78, 36)
 	_window(Rect2(o, Vector2(460, 360)), T(160, "Dogfight Setup"))
 	var f := OaUi.font(UI_FONT)

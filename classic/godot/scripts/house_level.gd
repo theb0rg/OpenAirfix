@@ -406,7 +406,7 @@ static func _game_files(dir: String, ext: String) -> Array:
 	if OaUi.game_dir != "":
 		out = Array(OaUi.mission.list_game_files(dir, ext))
 	if out.is_empty():
-		var root := ProjectSettings.globalize_path("res://").path_join("../work/extracted").simplify_path()
+		var root := OaUi.work_path("extracted")
 		for sub in ["Resource", OaUi.language, "English"]:
 			var d := DirAccess.open(root.path_join(sub).path_join(dir.replace("\\", "/")))
 			if d:

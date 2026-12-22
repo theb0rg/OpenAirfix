@@ -811,3 +811,36 @@ Ustalenia całego bloku E10 (nowy interfejs, 23 decyzje użytkownika, makieta): 
 - `menu_ext.gd`: `OaMenuExt.game_logo()` składa górny pas menu z `Graphics/Frontend/MainMenu/mainmenu1…3.gti`
   instalacji gracza, wycina logo (96, 8, 452×112) i usuwa żółtą tapetę jak launcher (`extract_game_logo`). Logo
   powstaje w locie i nie trafia do repozytorium; bez gry — dawne skrzydełka.
+
+## Etap 316 — audyt obu wersji, drżenie obrazu (2026-12-22)
+**Drżenie obrazu — przyczyna [pomiar]:** pojazdy liczą się stałym krokiem z gry (samolot 12 ms, naziemny 25 ms, pływający
+33 ms), a `_physics_process` Godota co 16.67 ms: na jedno wywołanie przypada raz 1, raz 2 kroki, więc węzeł samolotu
+przesuwa się naprzemiennie o 12 i 24 ms ruchu. Wygładzanie z Etapu 312 łączyło te nierówne położenia odcinkami.
+Poprawka w obu wersjach:
+- `OaAircraft.get_visual_transform()` (C++), `GroundBody.visual_xf()`, `WaterUnit.visual_xf()` — położenie wyrównane w czasie
+  (między dwoma ostatnimi krokami, ułamek = reszta kroku); `mission_game._vis_*` rysuje z niego modele, pociski z modelem,
+  cienie, ogony i celownik. Rozgrywka bez zmian: przed krokiem fizyki wszystko wraca na miejsce.
+- Kamera: krok 12 ms liczony dla położenia pojazdu z chwili tego kroku, przesunięcie kamera − pojazd przechodzi płynnie;
+  PhLine kamery w każdym kroku (jak w grze).
+- Zegar obrazu (`_vis_clock`): ruch według wygładzonego czasu klatki; `physics/common/physics_jitter_fix = 0`.
+- Pomiar: `OA_JITTER_LOG=plik.csv` + `tools/pomiary/drzenie.py` (odchylenie prędkości na klatkę, mediana):
+  AlliedMission1 27.6 % → 1.9 %; basen, Kolibri, 3440×1440 pełny ekran: 0.02 %, 145 kl./s, brak zgubionych klatek;
+  Classic (stałe 144 kl./s) model 100 % → 0.04 %, kamera 79 % → 0.05 %.
+- Wydajność cieni: wybór trójkątów w C++ (`OaAircraft.tris_in_aabb`), trójkąty pokoju i stan widoczności raz na klatkę,
+  cienie innych pojazdów najwyżej ~72×/s — AlliedMission4: 2–8 ms → ok. 1 ms na klatkę.
+
+**Pozostałe błędy znalezione w audycie i poprawione:**
+- Rozszerzona: poziomy „Basen” i „Basen tropikalny” składało tylko menu — misja uruchomiona bez menu kończyła się
+  „Błędem kompilacji skryptu”; teraz składa je też `mission_game`.
+- Classic: ścieżki `../work/…` po wydzieleniu do `classic/godot` (Etap 278) wskazywały nieistniejący katalog — puste paski
+  statystyk samolotów w oknie ustawień gracza, a przy uruchamianiu z katalogu projektu także angielskie teksty;
+  `OaUi.work_path`.
+- Oba: znaki spoza czcionki gry („…”, „—”, „„”, „×”) rysowane jako „?”; tekst okna Opcje poza ramką; okno pojedynku
+  otwarte bez listy poziomów (błąd skryptu co klatkę).
+- Test `basen_e9`: tafla wody od Etapu 310 ma shader ext_woda — test liczył tylko materiały z alfą (zmiana testu).
+Classic używa odtąd tej samej biblioteki `.so` co Rozszerzona (przebieg misji identyczny).
+
+**Zakres audytu:** 20/20 misji kampanii w Rozszerzonej (AxisMission10 w czasie rzeczywistym na PC) i 19/20 ukończonych
+w Classic (AxisMission10 doszła bez błędów do 388 s — limit czasu narzędzia), pojedynki 4 boty / 60 s na 13 + 11 poziomach,
+serwer + klient w obu wersjach, 30 + 18 testów, 11 ekranów Rozszerzonej w 3440×1440, HUD 3440×1440 i 1280×800, 9 ekranów
+Classic — 0 błędów skryptu po poprawkach. Wyniki: `work/pomiary/etap316/`.

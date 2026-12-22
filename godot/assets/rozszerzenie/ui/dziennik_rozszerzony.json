@@ -3,6 +3,16 @@
  "wersja": 1,
  "wpisy": [
   {
+   "data": "22.12.2026",
+   "etap": 316,
+   "tytul": "Koniec drżenia obrazu",
+   "tytul_en": "No more image shake",
+   "opis": "Równy ruch maszyn i kamery przy każdym odświeżaniu, szybsze cienie, audyt wszystkich misji i map.",
+   "opis_en": "Even aircraft and camera motion at any refresh rate, faster shadows, audit of all missions and maps.",
+   "obraz": "",
+   "nowe": true
+  },
+  {
    "data": "17.12.2026",
    "etap": 314,
    "tytul": "Dubbing — obsługa paczek",
@@ -10,7 +20,7 @@
    "opis": "Odczyt odpraw i meldunków radiowych z lokalnych paczek głosowych, wybór języka w launcherze.",
    "opis_en": "Briefings and radio messages read from local voice packs, language chosen in the launcher.",
    "obraz": "",
-   "nowe": true
+   "nowe": false
   },
   {
    "data": "17.12.2026",

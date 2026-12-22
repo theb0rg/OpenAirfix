@@ -213,7 +213,7 @@ func _ready() -> void:
 		if a == "--extra": cheat_extra = true
 	OaUi.setup(game_dir, language)
 	var root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
-	for p in ["res://converted/texts/loc_%s.json" % language, root.path_join("work/texts/loc_%s.json" % language)]:
+	for p in ["res://converted/texts/loc_%s.json" % language, OaUi.work_path("texts/loc_%s.json" % language)]:
 		var path: String = ProjectSettings.globalize_path(p) if p.begins_with("res://") else p
 		if FileAccess.file_exists(path):
 			var t = JSON.parse_string(FileAccess.get_file_as_string(path))

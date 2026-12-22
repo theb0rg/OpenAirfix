@@ -127,6 +127,8 @@ func _pool(pc: Dictionary) -> void:
 			nunl += 1
 			if (mt as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				nalpha += 1
+		elif mt is ShaderMaterial and (mt as ShaderMaterial).shader != null and (mt as ShaderMaterial).shader.resource_path.ends_with("ext_woda.gdshader"):
+			nalpha += 1   # tafla wody od Etapu 310 ma shader ext_woda (przezroczysty) zamiast materiału z alfą
 	house.free()
 	# zaślepki drzwi (build_house) mają kolor wierzchołków, ale materiał kopiowany ze ściany
 	ok(nmesh >= int(pc["meshes"]) and ncol == nmesh and nunl >= nmesh - 3 and nalpha >= 1 and rooms.keys() == ["r0_" + room],

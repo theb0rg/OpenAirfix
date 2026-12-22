@@ -204,7 +204,7 @@ static var _rows := {}
 # typy z work/research/aircraft_types.json (GetVehicleStat 0x10001cb0 → gui_bars, docs/BINARIES.md) [kod]
 func _type_row(t: String):
 	if _rows.is_empty():
-		var p := ProjectSettings.globalize_path("res://").path_join("../work/research/aircraft_types.json").simplify_path()
+		var p := OaUi.work_path("research/aircraft_types.json")
 		if FileAccess.file_exists(p):
 			var j = JSON.parse_string(FileAccess.get_file_as_string(p))
 			if j is Dictionary:
